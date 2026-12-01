@@ -43,7 +43,7 @@ CREATE TABLE transactions (
                               CONSTRAINT chk_tx_failure_reason CHECK ((status = 'FAILED') = (failure_reason IS NOT NULL))
 );
 
--- Account history: (source OR target) + newest first
+-- Account history: (source OR target) +  first
 CREATE INDEX idx_tx_source_created ON transactions (source_account_id, created_at DESC);
 CREATE INDEX idx_tx_target_created ON transactions (target_account_id, created_at DESC);
 -- Reports: time-range scans per currency, and status statistics over a time range
