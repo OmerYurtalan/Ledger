@@ -15,12 +15,26 @@ public record TransactionResponse(
         Long targetAccountId,
         BigDecimal amount,
         String currency,
+        String direction,
+        BigDecimal balanceAfter,
         String failureReason,
         Instant createdAt) {
 
     public static TransactionResponse from(FinancialTransaction tx) {
         return new TransactionResponse(tx.getReferenceNo(), tx.getType(), tx.getStatus(),
                 tx.getSourceAccountId(), tx.getTargetAccountId(), tx.getAmount(), tx.getCurrency(),
-                tx.getFailureReason(), tx.getCreatedAt());
+                null, null, tx.getFailureReason(), tx.getCreatedAt());
+    }
+
+    public static TransactionResponse from(FinancialTransaction tx, Long accountId) {
+        String direction = null;
+        if (accountId.equals(tx.getTargetAccountId())) {
+            direction = "IN";
+        } else if (accountId.equals(tx.getSourceAccountId())) {
+            direction = "OUT";
+        }
+        return new TransactionResponse(tx.getReferenceNo(), tx.getType(), tx.getStatus(),
+                tx.getSourceAccountId(), tx.getTargetAccountId(), tx.getAmount(), tx.getCurrency(),
+                direction, tx.balanceAfterFor(accountId), tx.getFailureReason(), tx.getCreatedAt());
     }
 }

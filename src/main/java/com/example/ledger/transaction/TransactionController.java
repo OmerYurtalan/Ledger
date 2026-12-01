@@ -1,19 +1,28 @@
 package com.example.ledger.transaction;
 
+import com.example.ledger.common.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Instant;
+import java.util.UUID;
+
 @RestController
-@RequestMapping("/api/v1/transactions")
+@RequestMapping("/api/v1")
 @Tag(name = "Transactions")
 public class TransactionController {
 
@@ -23,12 +32,14 @@ public class TransactionController {
                     + "the original result instead of executing it again.";
 
     private final MoneyMovementService movements;
+    private final TransactionQueryService queries;
 
-    public TransactionController(MoneyMovementService movements) {
+    public TransactionController(MoneyMovementService movements, TransactionQueryService queries) {
         this.movements = movements;
+        this.queries = queries;
     }
 
-    @PostMapping("/deposits")
+    @PostMapping("/transactions/deposits")
     @Operation(summary = "Deposit money into an account")
     public ResponseEntity<TransactionResponse> deposit(
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
@@ -36,7 +47,7 @@ public class TransactionController {
         return respond(movements.execute(MovementCommand.deposit(request.accountId(), request.amount(), key)));
     }
 
-    @PostMapping("/withdrawals")
+    @PostMapping("/transactions/withdrawals")
     @Operation(summary = "Withdraw money from an account")
     public ResponseEntity<TransactionResponse> withdraw(
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
@@ -44,7 +55,7 @@ public class TransactionController {
         return respond(movements.execute(MovementCommand.withdraw(request.accountId(), request.amount(), key)));
     }
 
-    @PostMapping("/transfers")
+    @PostMapping("/transactions/transfers")
     @Operation(summary = "Transfer money between two accounts")
     public ResponseEntity<TransactionResponse> transfer(
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
@@ -53,8 +64,37 @@ public class TransactionController {
                 request.sourceAccountId(), request.targetAccountId(), request.amount(), key)));
     }
 
+    @GetMapping("/transactions/{referenceNo}")
+    @Operation(summary = "Transaction details by reference number")
+    public TransactionResponse get(@PathVariable UUID referenceNo) {
+        return queries.getByReference(referenceNo);
+    }
+
+    @GetMapping("/accounts/{accountId}/transactions")
+    @Operation(summary = "Account transaction history with filters, sorting and pagination",
+            description = "'from' is inclusive and 'to' is exclusive (ISO-8601 instants, e.g. 2026-11-01T00:00:00Z).")
+    public PageResponse<TransactionResponse> history(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) TransactionStatus status,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "CREATED_AT") TransactionSortField sortBy,
+            @RequestParam(defaultValue = "DESC") Sort.Direction direction) {
+        TransactionHistoryQuery query = new TransactionHistoryQuery(accountId, from, to, type, status,
+                minAmount, maxAmount, page, size, sortBy, direction);
+        return PageResponse.from(queries.history(query));
+    }
+
     private ResponseEntity<TransactionResponse> respond(MovementResult result) {
-        HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
-        return ResponseEntity.status(status).body(TransactionResponse.from(result.transaction()));
+        TransactionResponse body = TransactionResponse.from(result.transaction());
+        if (result.replayed()) {
+            return ResponseEntity.ok().header("Idempotent-Replayed", "true").body(body);
+        }
+        return ResponseEntity.created(URI.create("/api/v1/transactions/" + body.referenceNo())).body(body);
     }
 }

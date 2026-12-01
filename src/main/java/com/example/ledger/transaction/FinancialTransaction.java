@@ -101,6 +101,16 @@ public class FinancialTransaction {
                 && Objects.equals(targetAccountId, command.targetAccountId())
                 && amount.compareTo(command.amount()) == 0;
     }
+    /** Balance of the given account right after this transaction, or null if it was not affected. */
+    public BigDecimal balanceAfterFor(Long accountId) {
+        if (accountId.equals(sourceAccountId)) {
+            return sourceBalanceAfter;
+        }
+        if (accountId.equals(targetAccountId)) {
+            return targetBalanceAfter;
+        }
+        return null;
+    }
     public Long getId() { return id; }
     public UUID getReferenceNo() { return referenceNo; }
     public String getIdempotencyKey() { return idempotencyKey; }
