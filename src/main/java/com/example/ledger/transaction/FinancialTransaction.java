@@ -9,7 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
-
+import java.util.Objects;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -94,7 +94,13 @@ public class FinancialTransaction {
         String trimmed = reason.length() > MAX_REASON_LENGTH ? reason.substring(0, MAX_REASON_LENGTH) : reason;
         return new FinancialTransaction(command, currency, TransactionStatus.FAILED, null, null, trimmed);
     }
-
+    /** True when this stored transaction describes exactly the given command (used for idempotent replays). */
+    public boolean matches(MovementCommand command) {
+        return type == command.type()
+                && Objects.equals(sourceAccountId, command.sourceAccountId())
+                && Objects.equals(targetAccountId, command.targetAccountId())
+                && amount.compareTo(command.amount()) == 0;
+    }
     public Long getId() { return id; }
     public UUID getReferenceNo() { return referenceNo; }
     public String getIdempotencyKey() { return idempotencyKey; }

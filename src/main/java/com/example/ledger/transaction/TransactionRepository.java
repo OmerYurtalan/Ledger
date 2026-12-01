@@ -8,4 +8,5 @@ import java.util.UUID;
 public interface TransactionRepository extends JpaRepository<FinancialTransaction, Long> {
 
     Optional<FinancialTransaction> findByReferenceNo(UUID referenceNo);
+    Optional<FinancialTransaction> findByIdempotencyKey(String idempotencyKey);
 }
