@@ -7,21 +7,26 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
-
+import com.example.ledger.common.BusinessRuleException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 /**
  * Deliberately NOT transactional: the database transaction lives in PostingService, so a
  * duplicate idempotency key can be resolved after the losing transaction has been rolled back.
  */
 @Service
 public class MoneyMovementService {
-
+    private static final Logger log = LoggerFactory.getLogger(MoneyMovementService.class);
     static final int MAX_IDEMPOTENCY_KEY_LENGTH = 64;
 
     private final PostingService posting;
+    private final FailureRecorder failureRecorder;
     private final TransactionRepository transactions;
 
-    public MoneyMovementService(PostingService posting, TransactionRepository transactions) {
+    public MoneyMovementService(PostingService posting, FailureRecorder failureRecorder,
+                                TransactionRepository transactions) {
         this.posting = posting;
+        this.failureRecorder = failureRecorder;
         this.transactions = transactions;
     }
 
@@ -38,6 +43,9 @@ public class MoneyMovementService {
 
         try {
             return new MovementResult(posting.post(command), false);
+        } catch (BusinessRuleException ex) {
+            recordFailureQuietly(command, ex);
+            throw ex;
         } catch (DataIntegrityViolationException ex) {
             // Two requests with the same key raced: the unique constraint picked the winner.
             if (key != null) {
@@ -48,7 +56,14 @@ public class MoneyMovementService {
             throw ex;
         }
     }
-
+    private void recordFailureQuietly(MovementCommand command, BusinessRuleException cause) {
+        try {
+            failureRecorder.record(command, cause.getMessage());
+        } catch (RuntimeException recordingError) {
+            // The original business error is what the caller must see; never mask it.
+            log.warn("Could not record failed {} attempt: {}", command.type(), recordingError.getMessage());
+        }
+    }
     private void validate(MovementCommand command) {
         String key = command.idempotencyKey();
         if (key != null && (key.isBlank() || key.length() > MAX_IDEMPOTENCY_KEY_LENGTH)) {
