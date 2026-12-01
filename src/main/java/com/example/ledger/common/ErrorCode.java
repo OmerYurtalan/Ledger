@@ -2,7 +2,10 @@ package com.example.ledger.common;
 
 public enum ErrorCode {
     CUSTOMER_NOT_FOUND,
+    ACCOUNT_NOT_FOUND,
     EMAIL_ALREADY_EXISTS,
+    INSUFFICIENT_FUNDS,
+    ACCOUNT_INACTIVE,
     VALIDATION_ERROR,
     MALFORMED_REQUEST,
     REQUEST_ERROR,
