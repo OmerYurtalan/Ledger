@@ -20,11 +20,36 @@ docker compose up --build
 
 Durdurmak için `Ctrl+C`, ardından `docker compose down`. Veritabanı verisi `pgdata` hacminde saklanır; sıfırdan başlamak için `docker compose down -v`.
 
-Örnek istek:
+## API Key (Kimlik Doğrulama)
+
+Uygulama, API isteklerinde `X-API-Key` HTTP başlığı üzerinden kimlik doğrulaması yapar.
+
+Yerel geliştirme ortamında varsayılan API anahtarı:
+
+```text
+dev-secret-key
+```
+
+Bu değer `application.yml` dosyasındaki aşağıdaki yapılandırmadan gelir:
+
+```yaml
+app:
+  security:
+    api-key: ${API_KEY:dev-secret-key}
+```
+
+`API_KEY` ortam değişkeni tanımlanmışsa onun değeri kullanılır. Tanımlanmamışsa `dev-secret-key` varsayılan olarak kullanılır.
+
+Üretim ortamında varsayılan anahtar kullanılmamalı; güçlü ve gizli bir API anahtarı tanımlanmalıdır. Gerçek API anahtarlarını GitHub gibi herkese açık ortamlarda paylaşmayın.
+
+## Örnek istek
+
+Müşteri oluşturma örneği:
 
 ```bash
-curl -X POST localhost:8080/api/v1/customers \
+curl -X POST http://localhost:8080/api/v1/customers \
   -H 'Content-Type: application/json' \
+  -H 'X-API-Key: dev-secret-key' \
   -d '{"fullName":"Ayse Yilmaz","email":"ayse@example.com"}'
 ```
 
@@ -33,18 +58,32 @@ curl -X POST localhost:8080/api/v1/customers \
 Gereksinimler: JDK 21 ve Docker (veritabanı için). Maven kurmanız gerekmez, projedeki Maven Wrapper kullanılır.
 
 ```bash
-docker compose up -d db          # sadece veritabanı
-./mvnw spring-boot:run           # Windows: mvnw.cmd spring-boot:run
+docker compose up -d db
+./mvnw spring-boot:run
 ```
 
-Ortam değişkenleri (hepsi isteğe bağlı, varsayılanlar yerel kurulum içindir): `DB_URL`, `DB_USER`, `DB_PASSWORD`.
+Windows için:
+
+```powershell
+mvnw.cmd spring-boot:run
+```
+
+Ortam değişkenleri (hepsi isteğe bağlı, varsayılanlar yerel kurulum içindir): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `API_KEY`.
+
 Şema, uygulama açılışında Flyway ile otomatik kurulur (`src/main/resources/db/migration`).
 
 ## Testler
 
 ```bash
-./mvnw test      # unit testler (Docker gerekmez)      Windows: mvnw.cmd test
-./mvnw verify    # unit + integration testler (Docker gerekir)
+./mvnw test
+./mvnw verify
+```
+
+Windows için:
+
+```powershell
+mvnw.cmd test
+mvnw.cmd verify
 ```
 
 - `*Test` sınıfları: domain kuralları ve servis mantığı (Mockito, veritabanı yok).
@@ -53,7 +92,7 @@ Ortam değişkenleri (hepsi isteğe bağlı, varsayılanlar yerel kurulum içind
 
 ## Proje yapısı
 
-```
+```text
 src/main/java/com/example/ledger
 ├── customer/     müşteri oluşturma, güncelleme, listeleme
 ├── account/      hesap, bakiye kuralları, aktif/pasif durumu
