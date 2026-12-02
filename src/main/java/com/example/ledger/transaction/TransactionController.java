@@ -1,6 +1,7 @@
 package com.example.ledger.transaction;
 
 import com.example.ledger.common.PageResponse;
+import com.example.ledger.security.AccessControl;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,10 +34,13 @@ public class TransactionController {
 
     private final MoneyMovementService movements;
     private final TransactionQueryService queries;
+    private final AccessControl access;
 
-    public TransactionController(MoneyMovementService movements, TransactionQueryService queries) {
+    public TransactionController(MoneyMovementService movements, TransactionQueryService queries,
+                                 AccessControl access) {
         this.movements = movements;
         this.queries = queries;
+        this.access = access;
     }
 
     @PostMapping("/transactions/deposits")
@@ -44,6 +48,7 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> deposit(
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
             @Valid @RequestBody DepositRequest request) {
+        access.requireAccountOwner(request.accountId());
         return respond(movements.execute(MovementCommand.deposit(request.accountId(), request.amount(), key)));
     }
 
@@ -52,6 +57,7 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> withdraw(
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
             @Valid @RequestBody WithdrawRequest request) {
+        access.requireAccountOwner(request.accountId());
         return respond(movements.execute(MovementCommand.withdraw(request.accountId(), request.amount(), key)));
     }
 
@@ -60,6 +66,8 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> transfer(
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
             @Valid @RequestBody TransferRequest request) {
+        // Only the source account must be yours; you may send money to anyone's account.
+        access.requireAccountOwner(request.sourceAccountId());
         return respond(movements.execute(MovementCommand.transfer(
                 request.sourceAccountId(), request.targetAccountId(), request.amount(), key)));
     }
@@ -67,7 +75,9 @@ public class TransactionController {
     @GetMapping("/transactions/{referenceNo}")
     @Operation(summary = "Transaction details by reference number")
     public TransactionResponse get(@PathVariable UUID referenceNo) {
-        return queries.getByReference(referenceNo);
+        TransactionResponse transaction = queries.getByReference(referenceNo);
+        access.requireOwnerOfAny(transaction.sourceAccountId(), transaction.targetAccountId());
+        return transaction;
     }
 
     @GetMapping("/accounts/{accountId}/transactions")
@@ -85,6 +95,7 @@ public class TransactionController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "CREATED_AT") TransactionSortField sortBy,
             @RequestParam(defaultValue = "DESC") Sort.Direction direction) {
+        access.requireAccountOwner(accountId);
         TransactionHistoryQuery query = new TransactionHistoryQuery(accountId, from, to, type, status,
                 minAmount, maxAmount, page, size, sortBy, direction);
         return PageResponse.from(queries.history(query));
