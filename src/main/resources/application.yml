@@ -16,7 +16,9 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
-
+app:
+  security:
+    api-key: ${API_KEY:dev-secret-key}
 management:
   endpoints:
     web:
