@@ -25,6 +25,9 @@ public class Customer {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    @Column(name = "api_key_hash", length = 64)
+    private String apiKeyHash;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -55,7 +58,9 @@ public class Customer {
         this.fullName = fullName;
         this.email = email;
     }
-
+    public void assignApiKeyHash(String apiKeyHash) {
+        this.apiKeyHash = apiKeyHash;
+    }
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }
