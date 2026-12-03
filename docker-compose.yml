@@ -24,6 +24,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/ledger
       DB_USER: ledger
       DB_PASSWORD: ledger
+      API_KEY: ${API_KEY:-dev-secret-key}
     ports:
       - "8080:8080"
 

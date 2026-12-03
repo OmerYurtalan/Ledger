@@ -3,12 +3,12 @@
 ## 1. Katmanlar
 
 ```
-Controller (HTTP, validasyon)  ->  Service (iş akışı, transaction)  ->  Repository (JPA / SQL)  ->  PostgreSQL
-                                        |
-                                   Domain (Account: bakiye kuralları)
+ApiKeyAuthFilter (kimlik)  ->  Controller (HTTP, validasyon, AccessControl ile yetki)  ->  Service (iş akışı, transaction)  ->  Repository (JPA / SQL)  ->  PostgreSQL
+                                                                                              |
+                                                                                         Domain (Account: bakiye kuralları)
 ```
 
-Özellik bazlı paketleme kullanıldı (`customer`, `account`, `transaction`, `report`, `common`, `config`). Bir özelliği değiştirmek tek pakette kalır; paketler arası bağımlılık tek yönlüdür (`transaction` -> `account`). Controller'lar yalnızca HTTP'yi bilir, iş kuralları servis ve domain sınıflarındadır (SRP). Servisler arayüze değil somut sınıfa bağımlıdır: tek bir implementasyon için arayüz eklemek karmaşıklık getirirdi, ihtiyaç doğarsa çıkarılır.
+Özellik bazlı paketleme kullanıldı (`customer`, `account`, `transaction`, `report`, `security`, `common`, `config`). Bir özelliği değiştirmek tek pakette kalır; paketler arası bağımlılık tek yönlüdür (`transaction` -> `account`). Controller'lar yalnızca HTTP'yi bilir, iş kuralları servis ve domain sınıflarındadır (SRP). Servisler arayüze değil somut sınıfa bağımlıdır: tek bir implementasyon için arayüz eklemek karmaşıklık getirirdi, ihtiyaç doğarsa çıkarılır.
 
 Para hareketi akışı üç küçük sınıfa bölündü:
 
@@ -33,7 +33,8 @@ customers 1 ── n accounts 1 ── n transactions (source_account_id / targe
 - Tür ile hesap tutarlılığı veritabanında da zorlanır (`chk_tx_accounts`): DEPOSIT yalnızca hedef, WITHDRAW yalnızca kaynak hesabı içerir; TRANSFER ikisini de içerir ve kaynak ile hedef farklıdır.
 - `source_balance_after` / `target_balance_after`: her işlemden sonraki bakiye saklanır. Hesap ekstresi ve denetim (bakiye = başarılı işlemlerin toplamı) buradan doğrulanır.
 - İşlem durumları: `PENDING`, `SUCCESS`, `FAILED`. Senkron akışta işlem doğrudan son duruma yazılır; `PENDING` ileride asenkron kanallar için ayrılmıştır ve trigger yalnızca `PENDING` satırın güncellenmesine izin verir.
-- Şema Flyway ile yönetilir (`V1` tablolar, `V2` silinmezlik trigger'ları). Uygulanmış bir migration dosyası değiştirilmez, değişiklik yeni bir sürüm dosyasıyla yapılır.
+- `customers.api_key_hash VARCHAR(64) UNIQUE`: müşteri API anahtarının yalnızca SHA-256 özeti saklanır; `UNIQUE` kısıtı aynı zamanda anahtar aramasını indeksli yapar.
+- Şema Flyway ile yönetilir (`V1` tablolar, `V2` silinmezlik trigger'ları, `V3` müşteri API anahtarı özeti). Uygulanmış bir migration dosyası değiştirilmez, değişiklik yeni bir sürüm dosyasıyla yapılır.
 
 ### Silinmezlik
 
@@ -49,6 +50,7 @@ customers 1 ── n accounts 1 ── n transactions (source_account_id / targe
 | `(currency, created_at)`, `(created_at)` | Rapor sorguları: zaman aralığı taraması |
 | `reference_no`, `idempotency_key` (UNIQUE) | İşlem detayı ve idempotency araması |
 | `accounts (customer_id)` | Müşterinin hesaplarını listeleme |
+| `customers (api_key_hash)` (UNIQUE) | Her istekte anahtardan müşteriyi bulma |
 
 ## 3. Eşzamanlılık ve veri tutarlılığı
 
@@ -80,17 +82,27 @@ customers 1 ── n accounts 1 ── n transactions (source_account_id / targe
 - Aynı anahtar farklı parametrelerle gelirse `409 IDEMPOTENCY_KEY_REUSED`.
 - İki istek **aynı anda** gelirse: biri hesap kilidini alıp commit eder, diğeri `idempotency_key UNIQUE` kısıtına çarpar. Kaybeden işlemin tamamı geri alınır ve `MoneyMovementService` kazananın sonucunu döndürür. Kontrol için veritabanı kısıtı kullanılır, çünkü "önce kontrol et sonra yaz" yarış durumunda tek başına yeterli değildir.
 - `FAILED` bir işlemin anahtarı da saklanır; aynı anahtarla gelen istek aynı `FAILED` kaydını görür. Yeni deneme için yeni anahtar kullanılmalıdır.
-- Anahtar isteğe bağlıdır. Gönderilmezse koruma yoktur (bilinen sınır, bölüm 6).
+- Anahtar isteğe bağlıdır. Gönderilmezse koruma yoktur (bilinen sınır, bölüm 7).
 
-## 5. Hata yönetimi
+## 5. Kimlik doğrulama ve yetkilendirme
+
+Her `/api/**` isteği `X-API-Key` başlığıyla doğrulanır. Swagger UI, OpenAPI dokümanı, statik arayüz ve `actuator/health` anahtarsız açıktır.
+
+- **Kimlik:** `ApiKeyAuthFilter` (`OncePerRequestFilter`) anahtarı okur ve sonucu `AuthPrincipal` olarak isteğe yazar. İki tür anahtar vardır: yapılandırmadan gelen **yönetici anahtarı** ve yönetici tarafından üretilen **müşteri anahtarı**. Anahtar yoksa ya da geçersizse `401 UNAUTHORIZED` döner; ret loga yazılır.
+- **Yönetici anahtarı** sabit sürede karşılaştırılır (`MessageDigest.isEqual`), böylece zamanlama farkından sızmaz. Uygulama, anahtar tanımsız ya da boşsa açılmaz.
+- **Müşteri anahtarı** 256 bit rastgeledir (`SecureRandom`, `lk_` öneki). Veritabanında yalnızca SHA-256 özeti saklanır; anahtar üretildiği yanıtta bir kez gösterilir. Anahtar yüksek entropili rastgele bir değer olduğu için parola gibi yavaş bir özet fonksiyonu (bcrypt vb.) gerekmez; hızlı özet, istek başına maliyeti düşük tutar. Aynı müşteri için yeniden anahtar üretmek eskisini geçersiz kılar (`AccessControlIT`).
+- **Yetkilendirme:** `AccessControl` sahiplik kurallarını tek yerde toplar ve controller'lar çağırır: yönetici her şeyi yapar; müşteri yalnızca kendi kaydına, kendi hesaplarına ve bu hesapları ilgilendiren işlemlere erişir. Transferde yetki yalnızca **kaynak** hesap için aranır, hedef başka müşteriye ait olabilir. Yetkisizlik `403 FORBIDDEN` döner.
+- **Neden Spring Security değil:** iki rol ve tek bir başlık için ayrı bir güvenlik çatısı gereksiz karmaşıklık getirirdi; kurallar tek sınıfta okunur ve test edilir. Rol ve kaynak sayısı artarsa Spring Security'ye geçmek doğru adımdır.
+
+## 6. Hata yönetimi
 
 - Tek tip hata gövdesi: `{timestamp, status, code, message, path, violations[]}`. `code` makine okunur sabittir (`INSUFFICIENT_FUNDS`, `ACCOUNT_INACTIVE`, ...). Tüm hatalar `GlobalExceptionHandler` içinde tek yerden eşlenir.
-- HTTP eşlemesi: validasyon ve biçim hatası `400`, bulunamadı `404`, çakışma `409`, iş kuralı ihlali `422`, beklenmeyen hata `500`. `500`'de ayrıntı yalnızca loga yazılır, istemciye sızmaz.
+- HTTP eşlemesi: kimlik doğrulama hatası `401` (filtrede üretilir, aynı hata gövdesiyle), yetki hatası `403`, validasyon ve biçim hatası `400`, bulunamadı `404`, çakışma `409`, iş kuralı ihlali `422`, beklenmeyen hata `500`. `500`'de ayrıntı yalnızca loga yazılır, istemciye sızmaz.
 - Girdi doğrulama Bean Validation ile yapılır; bilinmeyen JSON alanları sessizce yok sayılmaz, `400` döner (`fail-on-unknown-properties`). Sıralanabilir alanlar beyaz listeyle sınırlıdır.
 - İş kuralı nedeniyle reddedilen para hareketleri `FAILED` durumuyla işlem geçmişine yazılır.
 - Veritabanı `UNIQUE` ihlalleri (`DataIntegrityViolationException`) `409 DATA_CONFLICT` olarak döner.
 
-## 6. Performans ve bilinen sınırlar
+## 7. Performans ve bilinen sınırlar
 
 - Kilit süresi kısadır: transaction yalnızca kilitle-doğrula-yaz adımlarını içerir, dış çağrı yoktur.
 - Geçmiş sorgusu sayfalı ve sıralıdır, raporlar veritabanında `GROUP BY` ile toplulaştırılır; uygulamaya yalnızca özet satırlar gelir.
@@ -99,7 +111,7 @@ customers 1 ── n accounts 1 ── n transactions (source_account_id / targe
 
 **Bilinçli olarak kapsam dışı bırakılanlar**
 
-- **Kimlik doğrulama ve yetkilendirme yok.** Uçlar açıktır, kullanıcı-hesap sahipliği kontrol edilmez. Üretimde OAuth2/JWT ve "yalnızca kendi hesabına erişim" kuralı gerekir.
+- **Kimlik doğrulama basit tutuldu.** Tek bir yönetici anahtarı ve müşteri başına tek anahtar vardır; kullanıcı girişi, oturum, OAuth2/JWT, anahtar son kullanma tarihi ve çoklu yönetici rolü yok. Anahtar bir taşıyıcı sırdır: üretimde yalnızca TLS üzerinden kullanılmalıdır. Hatalı anahtar denemelerine hız sınırı da yok.
 - **Kilit zaman aşımı sınırı yok.** Kilit beklemesi veritabanı varsayılanına bağlıdır. Üretimde `lock_timeout` tanımlanıp zaman aşımı `409` olarak döndürülmelidir.
 - **Bağlantı havuzu ve toplu yazma ayarları varsayılan.** Yük testine göre Hikari havuz boyutu ve Hibernate `batch_size` ayarlanmalıdır.
 - **`Idempotency-Key` isteğe bağlı.** Zorunlu yapmak tek satırlık bir değişikliktir (`required = true`).

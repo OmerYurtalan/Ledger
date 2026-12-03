@@ -7,36 +7,61 @@ Etkileşimli doküman: `GET /swagger-ui.html` · OpenAPI JSON: `GET /v3/api-docs
 - Para: ondalıklı sayı, pozitif olmalıdır.
 - İstek gövdesinde tanımsız alan gönderilirse `400 MALFORMED_REQUEST` döner.
 
+## Kimlik doğrulama ve yetkilendirme
+
+`/api/**` altındaki her istek `X-API-Key` başlığı taşımalıdır. Swagger UI, OpenAPI dokümanı, arayüz ve `/actuator/health` anahtarsız açıktır.
+
+```http
+X-API-Key: <anahtar>
+```
+
+| Anahtar | Yetki |
+|---|---|
+| Yönetici anahtarı (yapılandırmadan) | Tüm uçlar, tüm müşteri ve hesaplar |
+| Müşteri anahtarı (`lk_...`) | Yalnızca kendi müşteri kaydı, kendi hesapları ve bu hesapları ilgilendiren işlemler |
+
+| HTTP | `code` | Ne zaman |
+|---|---|---|
+| 401 | `UNAUTHORIZED` | Başlık yok, boş ya da anahtar geçersiz. Yanıtta `WWW-Authenticate: ApiKey` bulunur. |
+| 403 | `FORBIDDEN` | Anahtar geçerli ama işlem yetkisi dışında: yönetici uçlarını müşteri çağırıyor ya da başka müşterinin hesabına erişiliyor. |
+
+Aşağıdaki tablolardaki **Erişim** sütunu uç için gereken yetkiyi gösterir. "Sahip" yönetici ya da hesabın sahibi müşteri demektir.
+
 ## Müşteriler
 
-| Metod | Yol | Açıklama |
-|---|---|---|
-| POST | `/customers` | Müşteri oluştur. Gövde: `{"fullName","email"}` -> `201` |
-| PUT | `/customers/{id}` | Müşteri güncelle |
-| GET | `/customers/{id}` | Müşteri detayı |
-| GET | `/customers?page=0&size=20&sort=id,asc` | Sayfalı liste. Sıralanabilir: `id, fullName, email, createdAt, updatedAt` |
+| Metod | Yol | Erişim | Açıklama |
+|---|---|---|---|
+| POST | `/customers` | Yönetici | Müşteri oluştur. Gövde: `{"fullName","email"}` -> `201` |
+| PUT | `/customers/{id}` | Yönetici veya müşterinin kendisi | Müşteri güncelle |
+| GET | `/customers/{id}` | Yönetici veya müşterinin kendisi | Müşteri detayı |
+| GET | `/customers?page=0&size=20&sort=id,asc` | Yönetici | Sayfalı liste. Sıralanabilir: `id, fullName, email, createdAt, updatedAt` |
+| POST | `/customers/{id}/api-key` | Yönetici | Müşteri için API anahtarı üretir ya da yeniler -> `201` |
 
 E-posta küçük harfe çevrilip kırpılır; aynı e-posta ikinci kez kullanılamaz (`409`).
 
+**Müşteri anahtarı:** `POST /customers/{id}/api-key` yanıtı `{"customerId": 1, "apiKey": "lk_..."}` biçimindedir. Anahtar **yalnızca bu yanıtta bir kez** görünür; veritabanında yalnızca SHA-256 özeti saklanır, kaybedilen anahtar geri alınamaz. Aynı uca yeniden istek atmak yeni anahtar üretir ve eskisini geçersiz kılar.
+
 ## Hesaplar
 
-| Metod | Yol | Açıklama |
-|---|---|---|
-| POST | `/customers/{customerId}/accounts` | Hesap aç. Gövde (isteğe bağlı): `{"currency":"TRY"}` (TRY, USD, EUR, GBP; varsayılan TRY) -> `201` |
-| GET | `/customers/{customerId}/accounts` | Müşterinin hesapları |
-| GET | `/accounts/{accountId}` | Hesap detayı ve bakiye |
-| GET | `/accounts/{accountId}/balance` | Güncel bakiye |
-| PATCH | `/accounts/{accountId}/status` | Aktif/pasif. Gövde: `{"active": false}` |
+| Metod | Yol | Erişim | Açıklama |
+|---|---|---|---|
+| POST | `/customers/{customerId}/accounts` | Yönetici veya müşterinin kendisi | Hesap aç. Gövde (isteğe bağlı): `{"currency":"TRY"}` (TRY, USD, EUR, GBP; varsayılan TRY) -> `201` |
+| GET | `/customers/{customerId}/accounts` | Yönetici veya müşterinin kendisi | Müşterinin hesapları |
+| GET | `/accounts/{accountId}` | Sahip | Hesap detayı ve bakiye |
+| GET | `/accounts/{accountId}/balance` | Sahip | Güncel bakiye |
+| PATCH | `/accounts/{accountId}/status` | Sahip | Aktif/pasif. Gövde: `{"active": false}` |
 
 ## Para hareketleri
 
 Üç uç da isteğe bağlı `Idempotency-Key` başlığını (en fazla 64 karakter) kabul eder.
 
-| Metod | Yol | Gövde |
-|---|---|---|
-| POST | `/transactions/deposits` | `{"accountId": 1, "amount": 100.00}` |
-| POST | `/transactions/withdrawals` | `{"accountId": 1, "amount": 40.00}` |
-| POST | `/transactions/transfers` | `{"sourceAccountId": 1, "targetAccountId": 2, "amount": 25.50}` |
+| Metod | Yol | Erişim | Gövde |
+|---|---|---|---|
+| POST | `/transactions/deposits` | Yüklenen hesabın sahibi | `{"accountId": 1, "amount": 100.00}` |
+| POST | `/transactions/withdrawals` | Çekilen hesabın sahibi | `{"accountId": 1, "amount": 40.00}` |
+| POST | `/transactions/transfers` | **Kaynak** hesabın sahibi | `{"sourceAccountId": 1, "targetAccountId": 2, "amount": 25.50}` |
+
+Transferde hedef hesap başka bir müşteriye ait olabilir; yetki yalnızca para çıkan hesap için aranır.
 
 Yanıt kodları: yeni işlem `201`; aynı `Idempotency-Key` ile tekrar gelen aynı istek `200` ve ilk işlemin sonucu.
 
@@ -55,7 +80,9 @@ Yanıt kodları: yeni işlem `201`; aynı `Idempotency-Key` ile tekrar gelen ayn
 
 ## İşlem geçmişi
 
-`GET /accounts/{accountId}/transactions`
+**İşlem detayı:** `GET /transactions/{referenceNo}` — erişim: işlemin kaynak ya da hedef hesabının sahibi (yönetici her zaman). Bulunamazsa `404 TRANSACTION_NOT_FOUND`.
+
+**Hesap geçmişi:** `GET /accounts/{accountId}/transactions` — erişim: hesabın sahibi (yönetici her zaman).
 
 | Parametre | Açıklama |
 |---|---|
@@ -73,12 +100,12 @@ Her satırda hesap açısından `direction` (`IN`/`OUT`) ve `balanceAfter` (işl
 
 Yalnızca `SUCCESS` işlemler tutar toplamlarına girer.
 
-| Yol | Açıklama |
-|---|---|
-| `GET /reports/summary` | Toplam para girişi (yüklemeler), çıkışı (çekimler), net akış ve transfer hacmi |
-| `GET /reports/periodic?period=DAILY\|WEEKLY\|MONTHLY` | Dönem bazında işlem sayısı (toplam/başarılı/başarısız) ve tutarlar |
-| `GET /reports/accounts/{accountId}` | Hesap bazlı hareket raporu: yükleme, çekim, gelen/giden transfer, net değişim |
-| `GET /reports/status-stats` | Başarılı/başarısız sayıları ve oranı |
+| Yol | Erişim | Açıklama |
+|---|---|---|
+| `GET /reports/summary` | Yönetici | Toplam para girişi (yüklemeler), çıkışı (çekimler), net akış ve transfer hacmi |
+| `GET /reports/periodic?period=DAILY\|WEEKLY\|MONTHLY` | Yönetici | Dönem bazında işlem sayısı (toplam/başarılı/başarısız) ve tutarlar |
+| `GET /reports/accounts/{accountId}` | Sahip | Hesap bazlı hareket raporu: yükleme, çekim, gelen/giden transfer, net değişim |
+| `GET /reports/status-stats` | Yönetici | Başarılı/başarısız sayıları ve oranı |
 
 Ayrıntılı parametreler ve yanıt şemaları Swagger arayüzündedir.
 
@@ -97,8 +124,10 @@ Ayrıntılı parametreler ve yanıt şemaları Swagger arayüzündedir.
 
 | HTTP | `code` değerleri |
 |---|---|
-| 400 | `VALIDATION_ERROR` (`violations[]` alan bazlı), `MALFORMED_REQUEST`, `SAME_ACCOUNT_TRANSFER`, `INVALID_IDEMPOTENCY_KEY` |
-| 404 | `CUSTOMER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `REQUEST_ERROR` (bilinmeyen yol) |
+| 400 | `VALIDATION_ERROR` (`violations[]` alan bazlı), `MALFORMED_REQUEST`, `SAME_ACCOUNT_TRANSFER`, `INVALID_IDEMPOTENCY_KEY`, `INVALID_DATE_RANGE`, `INVALID_AMOUNT_RANGE`, `INVALID_PAGINATION`, `INVALID_CURRENCY` |
+| 401 | `UNAUTHORIZED` (anahtar yok ya da geçersiz) |
+| 403 | `FORBIDDEN` (anahtar geçerli, yetki yok) |
+| 404 | `CUSTOMER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `TRANSACTION_NOT_FOUND`, `REQUEST_ERROR` (bilinmeyen yol) |
 | 409 | `EMAIL_ALREADY_EXISTS`, `IDEMPOTENCY_KEY_REUSED`, `DATA_CONFLICT` |
 | 422 | `INSUFFICIENT_FUNDS`, `ACCOUNT_INACTIVE`, `CURRENCY_MISMATCH` |
 | 500 | `INTERNAL_ERROR` |
