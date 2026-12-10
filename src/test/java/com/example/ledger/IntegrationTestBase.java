@@ -29,23 +29,40 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Boots the full application against a real PostgreSQL (Testcontainers). One container is
- * shared by every integration test class (singleton pattern), so Spring's context cache stays valid.
+ * Boots the full application against a real PostgreSQL. By default a Testcontainers instance is
+ * started once and shared by every integration test class (singleton pattern), so Spring's context
+ * cache stays valid. Setting {@code TEST_DB_URL} (plus {@code TEST_DB_USER} / {@code TEST_DB_PASSWORD})
+ * runs the same tests against an existing PostgreSQL instead, for machines without Docker.
  */
 @SpringBootTest
 public abstract class IntegrationTestBase {
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    private static final String EXTERNAL_DB_URL = System.getenv("TEST_DB_URL");
+    private static final PostgreSQLContainer<?> POSTGRES =
+            EXTERNAL_DB_URL == null ? new PostgreSQLContainer<>("postgres:16-alpine") : null;
 
     static {
-        POSTGRES.start();
+        if (POSTGRES != null) {
+            POSTGRES.start();
+        }
     }
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
+        if (POSTGRES == null) {
+            registry.add("spring.datasource.url", () -> EXTERNAL_DB_URL);
+            registry.add("spring.datasource.username", () -> envOrDefault("TEST_DB_USER", "ledger"));
+            registry.add("spring.datasource.password", () -> envOrDefault("TEST_DB_PASSWORD", "ledger"));
+            return;
+        }
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    private static String envOrDefault(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     @Autowired
