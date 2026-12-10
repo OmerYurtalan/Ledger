@@ -11,11 +11,20 @@ spring:
     username: ${DB_USER:ledger}
     password: ${DB_PASSWORD:ledger}
     hikari:
-      # A transaction waiting for a row lock gives up after this long instead of hanging forever;
-      # MoneyMovementService then retries the posting (see app.posting.retry).
-      connection-init-sql: SET lock_timeout = '${DB_LOCK_TIMEOUT:3s}'
+      # Small, bounded pool: PostgreSQL throughput peaks at a few connections per CPU core.
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      connection-timeout: 5000
+      # lock_timeout: a transaction waiting for a row lock gives up instead of hanging forever and
+      # MoneyMovementService retries the posting (see app.posting.retry).
+      # statement_timeout: no single query (e.g. a huge report range) can hold a connection for long.
+      connection-init-sql: SET lock_timeout = '${DB_LOCK_TIMEOUT:3s}'; SET statement_timeout = '${DB_STATEMENT_TIMEOUT:15s}'
   jpa:
     open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
     hibernate:
       ddl-auto: validate
   flyway:
