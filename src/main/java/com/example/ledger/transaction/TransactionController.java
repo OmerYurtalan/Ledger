@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -33,12 +35,14 @@ public class TransactionController {
                     + "the original result instead of executing it again.";
 
     private final MoneyMovementService movements;
+    private final BatchTransferService batches;
     private final TransactionQueryService queries;
     private final AccessControl access;
 
-    public TransactionController(MoneyMovementService movements, TransactionQueryService queries,
-                                 AccessControl access) {
+    public TransactionController(MoneyMovementService movements, BatchTransferService batches,
+                                 TransactionQueryService queries, AccessControl access) {
         this.movements = movements;
+        this.batches = batches;
         this.queries = queries;
         this.access = access;
     }
@@ -70,6 +74,23 @@ public class TransactionController {
         access.requireAccountOwner(request.sourceAccountId());
         return respond(movements.execute(MovementCommand.transfer(
                 request.sourceAccountId(), request.targetAccountId(), request.amount(), key)));
+    }
+
+    @PostMapping("/transactions/transfers/batch")
+    @Operation(summary = "Up to 100 transfers in one request",
+            description = "atomic=true: all-or-nothing in a single database transaction (201, or an error naming "
+                    + "the failing item). atomic=false: every item runs on its own and the 200 response reports "
+                    + "each item's outcome. With an Idempotency-Key, item i is stored under '<key>:<i>'.")
+    public ResponseEntity<BatchTransferResult> transferBatch(
+            @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
+            @Valid @RequestBody BatchTransferRequest request) {
+        List<MovementCommand> commands = request.transfers().stream()
+                .map(t -> MovementCommand.transfer(t.sourceAccountId(), t.targetAccountId(), t.amount(), null))
+                .toList();
+        access.requireOwnerOfAll(commands.stream().map(MovementCommand::sourceAccountId).toList());
+        BatchTransferResult result = batches.execute(commands, request.atomic(), key);
+        boolean created = request.atomic() && !result.replayed();
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(result);
     }
 
     @GetMapping("/transactions/{referenceNo}")

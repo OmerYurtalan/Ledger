@@ -3,7 +3,6 @@ package com.example.ledger.transaction;
 import com.example.ledger.common.BusinessRuleException;
 import com.example.ledger.common.ConflictException;
 import com.example.ledger.common.ErrorCode;
-import com.example.ledger.common.InvalidRequestException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -22,8 +21,6 @@ import java.util.Optional;
 @Service
 public class MoneyMovementService {
 
-    static final int MAX_IDEMPOTENCY_KEY_LENGTH = 64;
-
     private final PostingService posting;
     private final FailureRecorder failureRecorder;
     private final TransactionRepository transactions;
@@ -38,7 +35,7 @@ public class MoneyMovementService {
     }
 
     public MovementResult execute(MovementCommand command) {
-        validate(command);
+        command.validate();
         String key = command.idempotencyKey();
 
         if (key != null) {
@@ -61,19 +58,6 @@ public class MoneyMovementService {
                         .orElseThrow(() -> ex);
             }
             throw ex;
-        }
-    }
-
-    private void validate(MovementCommand command) {
-        String key = command.idempotencyKey();
-        if (key != null && (key.isBlank() || key.length() > MAX_IDEMPOTENCY_KEY_LENGTH)) {
-            throw new InvalidRequestException(ErrorCode.INVALID_IDEMPOTENCY_KEY,
-                    "Idempotency-Key must be 1-" + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
-        }
-        if (command.type() == TransactionType.TRANSFER
-                && command.sourceAccountId().equals(command.targetAccountId())) {
-            throw new InvalidRequestException(ErrorCode.SAME_ACCOUNT_TRANSFER,
-                    "Source and target accounts must be different");
         }
     }
 

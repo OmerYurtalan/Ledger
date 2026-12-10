@@ -9,7 +9,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -58,6 +62,26 @@ public class AccessControl {
         if (!account.getCustomerId().equals(principal.customerId())) {
             throw new ForbiddenException("Account " + accountId + " does not belong to you");
         }
+    }
+
+    /** Every listed account must exist and belong to the caller; checked with a single query. */
+    public void requireOwnerOfAll(Collection<Long> accountIds) {
+        AuthPrincipal principal = current();
+        if (principal.admin()) {
+            return;
+        }
+        Set<Long> wanted = new HashSet<>(accountIds);
+        List<Account> found = accounts.findAllById(wanted);
+        if (found.size() < wanted.size()) {
+            found.forEach(account -> wanted.remove(account.getId()));
+            throw new ResourceNotFoundException(ErrorCode.ACCOUNT_NOT_FOUND, "Account not found: " + wanted);
+        }
+        found.stream()
+                .filter(account -> !account.getCustomerId().equals(principal.customerId()))
+                .findFirst()
+                .ifPresent(account -> {
+                    throw new ForbiddenException("Account " + account.getId() + " does not belong to you");
+                });
     }
 
     /** Passes when the caller owns at least one of the given accounts (null ids are ignored). */

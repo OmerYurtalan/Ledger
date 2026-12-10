@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
@@ -24,8 +25,10 @@ public class FinancialTransaction {
     private static final int SCALE = 4;
     private static final int MAX_REASON_LENGTH = 255;
 
+    /** Sequence ids (fetched 50 at a time) let Hibernate batch INSERTs; IDENTITY would force one per row. */
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "transactions_id")
+    @SequenceGenerator(name = "transactions_id", sequenceName = "transactions_id_seq", allocationSize = 50)
     private Long id;
 
     @Column(name = "reference_no", nullable = false, updatable = false, unique = true)

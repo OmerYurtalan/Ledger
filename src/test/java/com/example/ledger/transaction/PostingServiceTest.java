@@ -159,4 +159,39 @@ class PostingServiceTest {
                 .isInstanceOf(BusinessRuleException.class);
         assertThat(source.getBalance()).isEqualByComparingTo("5.00");
     }
+
+    @Test
+    void batchLocksAllAccountsOnceInAscendingOrderAndAppliesItemsInSequence() {
+        Account a = account(1, "TRY", "100.00");
+        Account b = account(2, "TRY", "0");
+        Account c = account(3, "TRY", "0");
+        when(accounts.lockAllByIdIn(List.of(1L, 2L, 3L))).thenReturn(List.of(a, b, c));
+        when(transactions.saveAllAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // Items name the accounts as 1, 3, 2; they are still locked as [1, 2, 3] in one query.
+        List<FinancialTransaction> saved = posting.postAll(List.of(
+                MovementCommand.transfer(1L, 3L, new BigDecimal("60.00"), null),
+                MovementCommand.transfer(1L, 2L, new BigDecimal("40.00"), null)));
+
+        assertThat(saved).hasSize(2);
+        assertThat(a.getBalance()).isEqualByComparingTo("0.00");
+        assertThat(b.getBalance()).isEqualByComparingTo("40.00");
+        assertThat(c.getBalance()).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    void batchReportsTheIndexOfTheItemThatBrokeARule() {
+        Account a = account(1, "TRY", "50.00");
+        Account b = account(2, "TRY", "0");
+        when(accounts.lockAllByIdIn(List.of(1L, 2L))).thenReturn(List.of(a, b));
+
+        assertThatThrownBy(() -> posting.postAll(List.of(
+                MovementCommand.transfer(1L, 2L, new BigDecimal("30.00"), null),
+                MovementCommand.transfer(1L, 2L, new BigDecimal("30.00"), null))))
+                .isInstanceOfSatisfying(BatchItemRejectedException.class, ex -> {
+                    assertThat(ex.getIndex()).isEqualTo(1);
+                    assertThat(ex.getCode()).isEqualTo(ErrorCode.INSUFFICIENT_FUNDS);
+                });
+        verify(transactions, never()).saveAllAndFlush(any());
+    }
 }
