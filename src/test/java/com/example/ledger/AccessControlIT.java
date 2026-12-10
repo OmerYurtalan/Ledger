@@ -84,6 +84,32 @@ class AccessControlIT extends IntegrationTestBase {
     }
 
     @Test
+    void customerKeyIdentifiesItsOwner() throws Exception {
+        Owner alice = newOwner("0");
+
+        JsonNode me = objectMapper.readTree(get("/api/v1/me", alice.apiKey()).getContentAsString());
+
+        assertThat(me.get("role").asText()).isEqualTo("CUSTOMER");
+        assertThat(me.get("customerId").asLong()).isEqualTo(alice.customerId());
+    }
+
+    @Test
+    void customerCannotBatchTransferFromSomeoneElsesAccount() throws Exception {
+        Owner alice = newOwner("200.00");
+        Owner bob = newOwner("100.00");
+        String items = "[{\"sourceAccountId\":" + alice.accountId() + ",\"targetAccountId\":" + bob.accountId()
+                + ",\"amount\":1},{\"sourceAccountId\":" + bob.accountId() + ",\"targetAccountId\":" + alice.accountId()
+                + ",\"amount\":50}]";
+
+        MockHttpServletResponse response = post("/api/v1/transactions/transfers/batch",
+                "{\"atomic\":false,\"transfers\":" + items + "}", alice.apiKey());
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(balance(bob.accountId())).as("no item ran").isEqualByComparingTo("100.00");
+        assertThat(balance(alice.accountId())).isEqualByComparingTo("200.00");
+    }
+
+    @Test
     void customerCannotReadAnotherCustomersData() throws Exception {
         Owner alice = newOwner("200.00");
         Owner bob = newOwner("100.00");

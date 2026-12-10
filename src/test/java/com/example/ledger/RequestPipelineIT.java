@@ -48,6 +48,13 @@ class RequestPipelineIT extends IntegrationTestBase {
     }
 
     @Test
+    void meEndpointTellsTheClientWhoTheKeyBelongsTo() throws Exception {
+        mockMvc.perform(get("/api/v1/me").header("X-API-Key", "pipeline-key"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+    }
+
+    @Test
     void missingKeyIs401WithAMachineReadableBody() throws Exception {
         mockMvc.perform(get("/api/v1/customers"))
                 .andExpect(status().isUnauthorized())
