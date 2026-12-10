@@ -1,5 +1,6 @@
 package com.example.ledger.transaction;
 
+import com.example.ledger.common.AccountBusyException;
 import com.example.ledger.common.BusinessRuleException;
 import com.example.ledger.common.ConflictException;
 import com.example.ledger.common.ErrorCode;
@@ -7,27 +8,38 @@ import com.example.ledger.common.InvalidRequestException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+
 /**
- * Deliberately NOT transactional: the database transaction lives in PostingService, so a
- * duplicate idempotency key can be resolved after the losing transaction has been rolled back.
+ * Entry point for every money movement: validation, idempotency and retries.
+ * <p>
+ * Deliberately NOT transactional: the database transaction lives in {@link PostingService}, so
+ * <ul>
+ *   <li>a duplicate idempotency key can be resolved after the losing transaction was rolled back,</li>
+ *   <li>a posting that lost a lock race (lock timeout / deadlock victim) is retried in a fresh transaction,</li>
+ *   <li>a business failure is recorded in its own transaction and survives the rollback.</li>
+ * </ul>
  */
 @Service
 public class MoneyMovementService {
-    private static final Logger log = LoggerFactory.getLogger(MoneyMovementService.class);
+
     static final int MAX_IDEMPOTENCY_KEY_LENGTH = 64;
+    private static final Logger log = LoggerFactory.getLogger(MoneyMovementService.class);
 
     private final PostingService posting;
     private final FailureRecorder failureRecorder;
     private final TransactionRepository transactions;
+    private final PostingRetryProperties retry;
 
     public MoneyMovementService(PostingService posting, FailureRecorder failureRecorder,
-                                TransactionRepository transactions) {
+                                TransactionRepository transactions, PostingRetryProperties retry) {
         this.posting = posting;
         this.failureRecorder = failureRecorder;
         this.transactions = transactions;
+        this.retry = retry;
     }
 
     public MovementResult execute(MovementCommand command) {
@@ -42,7 +54,7 @@ public class MoneyMovementService {
         }
 
         try {
-            return new MovementResult(posting.post(command), false);
+            return new MovementResult(postWithRetry(command), false);
         } catch (BusinessRuleException ex) {
             recordFailureQuietly(command, ex);
             throw ex;
@@ -54,6 +66,35 @@ public class MoneyMovementService {
                         .orElseThrow(() -> ex);
             }
             throw ex;
+        }
+    }
+
+    /**
+     * Lock conflicts are transient: the whole transaction was rolled back, nothing was written,
+     * so running it again is safe. Business errors are never retried.
+     */
+    private FinancialTransaction postWithRetry(MovementCommand command) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return posting.post(command);
+            } catch (PessimisticLockingFailureException ex) {
+                if (attempt >= retry.maxAttempts()) {
+                    log.warn("Giving up {} after {} attempts: accounts {} stayed locked",
+                            command.type(), attempt, command.accountIdsInLockOrder());
+                    throw new AccountBusyException("Accounts are busy, please retry shortly", ex);
+                }
+                log.debug("Lock conflict on {} (attempt {}), retrying", command.type(), attempt);
+                pause(attempt, ex);
+            }
+        }
+    }
+
+    private void pause(int attempt, RuntimeException cause) {
+        try {
+            Thread.sleep(retry.backoff().toMillis() * attempt);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AccountBusyException("Interrupted while waiting to retry", cause);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.ledger.transaction;
 
+import com.example.ledger.common.AccountBusyException;
 import com.example.ledger.common.BusinessRuleException;
 import com.example.ledger.common.ConflictException;
 import com.example.ledger.common.ErrorCode;
@@ -9,9 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -39,7 +43,8 @@ class MoneyMovementServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MoneyMovementService(posting, failureRecorder, transactions);
+        service = new MoneyMovementService(posting, failureRecorder, transactions,
+                new PostingRetryProperties(3, Duration.ZERO));
     }
 
     private static FinancialTransaction stored(MovementCommand command) {
@@ -144,5 +149,47 @@ class MoneyMovementServiceTest {
         assertThatThrownBy(() -> service.execute(MovementCommand.deposit(1L, HUNDRED, "k".repeat(65))))
                 .isInstanceOf(InvalidRequestException.class);
         verify(posting, never()).post(any());
+    }
+
+    @Test
+    void lockConflictIsRetriedInAFreshTransactionUntilItSucceeds() {
+        MovementCommand command = MovementCommand.transfer(1L, 2L, HUNDRED, null);
+        FinancialTransaction tx = stored(command);
+        when(posting.post(command))
+                .thenThrow(new CannotAcquireLockException("lock timeout"))
+                .thenThrow(new CannotAcquireLockException("deadlock"))
+                .thenReturn(tx);
+
+        MovementResult result = service.execute(command);
+
+        assertThat(result.transaction()).isSameAs(tx);
+        verify(posting, times(3)).post(command);
+        verifyNoInteractions(failureRecorder);
+    }
+
+    @Test
+    void persistentLockConflictEndsAsAccountBusyWithoutRecordingAFailure() {
+        MovementCommand command = MovementCommand.withdraw(1L, HUNDRED, "key-busy");
+        when(transactions.findByIdempotencyKey("key-busy")).thenReturn(Optional.empty());
+        when(posting.post(command)).thenThrow(new CannotAcquireLockException("lock timeout"));
+
+        assertThatThrownBy(() -> service.execute(command))
+                .isInstanceOf(AccountBusyException.class)
+                .extracting("code").isEqualTo(ErrorCode.ACCOUNT_BUSY);
+
+        verify(posting, times(3)).post(command);
+        // Nothing was written, so the client may safely retry with the same Idempotency-Key.
+        verifyNoInteractions(failureRecorder);
+    }
+
+    @Test
+    void businessErrorsAreNeverRetried() {
+        MovementCommand command = MovementCommand.withdraw(1L, HUNDRED, null);
+        when(posting.post(command))
+                .thenThrow(new BusinessRuleException(ErrorCode.INSUFFICIENT_FUNDS, "Insufficient funds"));
+
+        assertThatThrownBy(() -> service.execute(command)).isInstanceOf(BusinessRuleException.class);
+
+        verify(posting, times(1)).post(command);
     }
 }

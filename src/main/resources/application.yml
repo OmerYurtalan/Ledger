@@ -10,6 +10,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ledger}
     username: ${DB_USER:ledger}
     password: ${DB_PASSWORD:ledger}
+    hikari:
+      # A transaction waiting for a row lock gives up after this long instead of hanging forever;
+      # MoneyMovementService then retries the posting (see app.posting.retry).
+      connection-init-sql: SET lock_timeout = '${DB_LOCK_TIMEOUT:3s}'
   jpa:
     open-in-view: false
     hibernate:
@@ -19,6 +23,10 @@ spring:
 app:
   security:
     api-key: ${API_KEY:dev-secret-key}
+  posting:
+    retry:
+      max-attempts: 3
+      backoff: 50ms
 management:
   endpoints:
     web:
