@@ -21,6 +21,8 @@
         <springdoc.version>2.8.9</springdoc.version>
         <archunit.version>1.3.0</archunit.version>
         <jacoco.version>0.8.12</jacoco.version>
+        <!-- 1.21.4+ is required by Docker Engine 29 (Docker Desktop 4.52+), which dropped old API versions -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencies>
