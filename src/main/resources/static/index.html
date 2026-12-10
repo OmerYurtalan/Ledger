@@ -3,308 +3,836 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ledger</title>
+<title>Ledger · Finansal İşlem Paneli</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23155eef'/%3E%3Cpath d='M9 9h4v11h10v3H9z' fill='white'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--text:#1d2430;--muted:#667085;--line:#e4e7ec;--brand:#2457d6;--ok:#12805c;--okbg:#e3f5ee;--err:#b42318;--errbg:#fdecea}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1319;--card:#181e27;--text:#e8ecf2;--muted:#98a2b3;--line:#2a3340;--brand:#7aa2ff;--ok:#5fd3a6;--okbg:#12362b;--err:#ff8d85;--errbg:#3a1a18}}
+:root{
+  --bg:#f4f6fa;--surface:#fff;--surface-2:#f8f9fc;--text:#101828;--muted:#667085;--line:#e4e7ec;
+  --brand:#155eef;--brand-soft:#eff4ff;--ok:#067647;--ok-soft:#ecfdf3;--err:#b42318;--err-soft:#fef3f2;
+  --warn:#b54708;--warn-soft:#fffaeb;--in:#067647;--out:#b42318;--transfer:#6941c6;
+  --radius:12px;--shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c111d;--surface:#161b26;--surface-2:#1f242f;--text:#f5f5f6;--muted:#94969c;--line:#2a303c;
+  --brand:#528bff;--brand-soft:#162544;--ok:#47cd89;--ok-soft:#0f2a1d;--err:#f97066;--err-soft:#3a1715;
+  --warn:#fdb022;--warn-soft:#33240a;--in:#47cd89;--out:#f97066;--transfer:#9e77ed;--shadow:none}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line)}
-h1{margin:0;font-size:20px}h2{margin:0 0 12px;font-size:16px}
-nav{display:flex;gap:4px;padding:10px 24px 0;flex-wrap:wrap}
-nav button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;color:var(--muted);font:inherit;cursor:pointer}
-nav button.active{color:var(--brand);border-color:var(--brand);font-weight:600}
-main{padding:16px 24px 40px;max-width:1100px;margin:0 auto}
-.tab{display:none}.tab.active{display:block}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;overflow-x:auto}
-.grid .card{margin:0}
-label{display:block;font-size:13px;color:var(--muted);margin-bottom:10px}
-input,select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.row label{flex:1;min-width:130px;margin:0}
-button{padding:8px 14px;border:0;border-radius:6px;background:var(--brand);color:#fff;font:inherit;cursor:pointer}
-button:disabled{opacity:.5}button.sm{padding:3px 8px;font-size:12px;margin-right:4px}
-button.ghost{background:var(--line);color:var(--text)}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--muted);font-weight:600;font-size:12px}
-.num{text-align:right;font-variant-numeric:tabular-nums}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
-.badge{padding:2px 8px;border-radius:99px;font-size:12px}.badge.ok{background:var(--okbg);color:var(--ok)}.badge.err{background:var(--errbg);color:var(--err)}
-.muted{color:var(--muted)}.pager{display:flex;gap:10px;align-items:center;margin-top:12px}
-.result{margin-top:12px;padding:10px;border-radius:6px;font-size:14px}.result.ok{background:var(--okbg)}.result.err{background:var(--errbg)}
-#toast{position:fixed;right:20px;bottom:20px;max-width:360px;padding:10px 14px;border-radius:8px;color:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
-#toast.show{opacity:1}#toast.ok{background:var(--ok)}#toast.err{background:var(--err)}
-.key{display:flex;gap:8px}.key input{margin:0;width:220px}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 14px;font-weight:600}
+h3{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:500}
+a{color:var(--brand)}
+button,input,select{font:inherit;color:inherit}
+.hidden{display:none!important}
+
+/* ---------- login ---------- */
+.login{min-height:100%;display:grid;place-items:center;padding:24px}
+.login .card{width:100%;max-width:400px;padding:32px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.logo svg{flex:none}
+.login p{color:var(--muted);margin:8px 0 24px}
+
+/* ---------- shell ---------- */
+.shell{display:grid;grid-template-columns:240px 1fr;min-height:100%}
+aside{background:var(--surface);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500}
+nav a:hover{background:var(--surface-2);color:var(--text)}
+nav a.active{background:var(--brand-soft);color:var(--brand)}
+nav svg{width:18px;height:18px;flex:none}
+.who{margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.who b{display:block}
+main{padding:28px 32px 48px;max-width:1240px;width:100%}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.page-head p{margin:4px 0 0;color:var(--muted)}
+
+/* ---------- building blocks ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+.grid{display:grid;gap:18px;margin-bottom:18px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.grid>.card{margin:0}
+.split-2-1{grid-template-columns:2fr 1fr}
+.split-1-2{grid-template-columns:1fr 2fr}
+.split-even{grid-template-columns:1fr 1fr}
+.kpi .label{color:var(--muted);font-size:13px}
+.kpi .value{font-size:24px;font-weight:650;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .sub{font-size:12px;color:var(--muted);margin-top:2px}
+label{display:block;font-size:13px;font-weight:500;margin-bottom:12px}
+label small{color:var(--muted);font-weight:400}
+input,select{display:block;width:100%;margin-top:6px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.row>label{flex:1;min-width:140px;margin:0}
+.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border:1px solid transparent;border-radius:8px;background:var(--brand);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;transition:filter .15s}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.secondary{background:var(--surface);color:var(--text);border-color:var(--line)}
+.btn.secondary:hover{background:var(--surface-2);filter:none}
+.btn.danger{background:var(--err)}
+.btn.sm{padding:5px 10px;font-size:12px;font-weight:500}
+.btn.block{width:100%}
+.btn.loading{pointer-events:none;opacity:.7}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--surface-2);gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--muted);font-weight:500}
+.seg button.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12px;background:var(--surface-2)}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--text)}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--surface-2)}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.muted{color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:500;background:var(--surface-2);color:var(--muted)}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.err{background:var(--err-soft);color:var(--err)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.amount-in{color:var(--in)}.amount-out{color:var(--out)}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:14px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.notice{padding:12px 14px;border-radius:10px;font-size:13px;margin-top:14px}
+.notice.ok{background:var(--ok-soft);color:var(--ok)}
+.notice.err{background:var(--err-soft);color:var(--err)}
+.notice .meta{display:block;margin-top:4px;opacity:.85;font-size:12px}
+
+/* ---------- account cards ---------- */
+.acc{position:relative;overflow:hidden}
+.acc .cur{position:absolute;right:18px;top:16px;font-weight:700;font-size:12px;color:var(--muted)}
+.acc .bal{font-size:26px;font-weight:650;margin:10px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.acc .no{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)}
+.acc .actions{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.acc.inactive{opacity:.65}
+
+/* ---------- chart ---------- */
+.chart{width:100%;height:auto;max-height:280px;aspect-ratio:640/220}
+.chart text{fill:var(--muted);font-size:11px}
+.chart .grid-line{stroke:var(--line)}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bar-list div{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:4px}
+.bar-list .track{height:6px;background:var(--surface-2);border-radius:99px;margin-bottom:12px;overflow:hidden}
+.bar-list .fill{height:100%;background:var(--err);border-radius:99px}
+.ring{display:flex;align-items:center;gap:18px}
+
+/* ---------- batch ---------- */
+.batch-row{display:grid;grid-template-columns:32px 1fr 1fr 1fr 36px;gap:10px;align-items:center;margin-bottom:8px}
+.batch-row input{margin:0}
+.batch-row .idx{color:var(--muted);font-size:12px;text-align:center}
+.batch-head{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:6px}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;height:38px;cursor:pointer;color:var(--muted)}
+.icon-btn:hover{color:var(--err);border-color:var(--err)}
+.switch{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer;margin:0}
+.switch input{width:auto;margin:0;accent-color:var(--brand)}
+
+/* ---------- overlays ---------- */
+#toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{min-width:260px;max-width:380px;padding:12px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ok);box-shadow:0 10px 30px rgba(16,24,40,.15);animation:in .2s ease-out}
+.toast.err{border-left-color:var(--err)}
+.toast small{display:block;color:var(--muted);margin-top:2px}
+@keyframes in{from{transform:translateY(8px);opacity:0}}
+dialog{border:1px solid var(--line);border-radius:14px;padding:24px;background:var(--surface);color:var(--text);width:min(460px,92vw);box-shadow:0 20px 50px rgba(16,24,40,.25)}
+dialog::backdrop{background:rgba(16,24,40,.45)}
+.secret{display:flex;gap:8px;margin:14px 0}
+.secret input{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}
+  nav{flex-direction:row;flex-wrap:wrap}
+  .who{margin:0}
+  main{padding:20px 16px 40px}
+  .split-2-1,.split-1-2,.split-even{grid-template-columns:1fr}
+  .batch-row{grid-template-columns:20px 1fr 1fr 1fr 32px;gap:6px}
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>Ledger</h1>
-  <div class="key"><input id="apiKey" type="password" placeholder="API anahtarı (X-API-Key)" autocomplete="off"><button id="saveKey">Kaydet</button></div>
-</header>
-<nav id="tabs">
-  <button data-tab="customers" class="active">Müşteriler ve hesaplar</button>
-  <button data-tab="money">Para hareketleri</button>
-  <button data-tab="history">İşlem geçmişi</button>
-  <button data-tab="reports">Raporlar</button>
-</nav>
-<main>
-<section id="customers" class="tab active">
-  <div class="grid">
-    <div class="card"><h2>Yeni müşteri</h2>
-      <form id="customerForm">
-        <label>Ad soyad<input name="fullName" required maxlength="150"></label>
-        <label>E-posta<input name="email" type="email" required maxlength="150"></label>
-        <button>Oluştur</button>
-      </form></div>
-    <div class="card"><h2>Müşteriler</h2><table id="customerTable"></table></div>
-  </div>
-  <div class="card" id="accountCard" hidden>
-    <h2 id="accountTitle"></h2>
-    <form id="accountForm" class="row">
-      <label>Para birimi<select name="currency"><option>TRY</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
-      <button>Hesap aç</button>
-    </form>
-    <table id="accountTable" style="margin-top:12px"></table>
-  </div>
-</section>
 
-<section id="money" class="tab">
-  <div class="grid">
-    <div class="card"><h2>Para yatır</h2>
-      <form data-kind="deposits"><label>Hesap ID<input name="accountId" type="number" min="1" required></label>
-      <label>Tutar<input name="amount" type="number" step="0.01" min="0.01" required></label><button>Yatır</button></form></div>
-    <div class="card"><h2>Para çek</h2>
-      <form data-kind="withdrawals"><label>Hesap ID<input name="accountId" type="number" min="1" required></label>
-      <label>Tutar<input name="amount" type="number" step="0.01" min="0.01" required></label><button>Çek</button></form></div>
-    <div class="card"><h2>Transfer</h2>
-      <form data-kind="transfers"><label>Kaynak hesap ID<input name="sourceAccountId" type="number" min="1" required></label>
-      <label>Hedef hesap ID<input name="targetAccountId" type="number" min="1" required></label>
-      <label>Tutar<input name="amount" type="number" step="0.01" min="0.01" required></label><button>Gönder</button></form></div>
-  </div>
-  <div id="moneyResult"></div>
-  <p class="muted">Her gönderimde otomatik bir Idempotency-Key üretilir.</p>
-</section>
-
-<section id="history" class="tab">
-  <div class="card"><h2>İşlem geçmişi</h2>
-    <form id="historyForm" class="row">
-      <label>Hesap ID<input name="accountId" type="number" min="1" required></label>
-      <label>Tür<select name="type"><option value="">Hepsi</option><option>DEPOSIT</option><option>WITHDRAW</option><option>TRANSFER</option></select></label>
-      <label>Durum<select name="status"><option value="">Hepsi</option><option>SUCCESS</option><option>FAILED</option><option>PENDING</option></select></label>
-      <label>En az tutar<input name="minAmount" type="number" step="0.01"></label>
-      <label>En çok tutar<input name="maxAmount" type="number" step="0.01"></label>
-      <label>Başlangıç<input name="from" type="datetime-local"></label>
-      <label>Bitiş (hariç)<input name="to" type="datetime-local"></label>
-      <label>Sırala<select name="sortBy"><option value="CREATED_AT">Tarih</option><option value="AMOUNT">Tutar</option></select></label>
-      <label>Yön<select name="direction"><option value="DESC">Azalan</option><option value="ASC">Artan</option></select></label>
-      <button>Getir</button>
-    </form>
-    <table id="historyTable" style="margin-top:14px"></table>
-    <div class="pager" id="pager"></div>
-  </div>
-</section>
-
-<section id="reports" class="tab">
-  <div class="card"><h2>Raporlar</h2>
-    <form id="reportForm" class="row">
-      <label>Para birimi<select name="currency"><option>TRY</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
-      <label>Başlangıç<input name="from" type="datetime-local"></label>
-      <label>Bitiş (hariç)<input name="to" type="datetime-local"></label>
-      <label>Dönem<select name="period"><option value="DAILY">Günlük</option><option value="WEEKLY">Haftalık</option><option value="MONTHLY">Aylık</option></select></label>
-      <label>Hesap ID<input name="accountId" type="number" min="1"></label>
-    </form>
-    <p class="muted">Tarih boş bırakılırsa son 30 gün kullanılır.</p>
-    <div class="row">
-      <button class="ghost" data-rep="summary">Giriş / çıkış özeti</button>
-      <button class="ghost" data-rep="periodic">Dönemsel rapor</button>
-      <button class="ghost" data-rep="account">Hesap raporu</button>
-      <button class="ghost" data-rep="stats">Başarılı / başarısız</button>
+<!-- ============ login ============ -->
+<section id="login" class="login hidden">
+  <div class="card">
+    <div class="logo">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--brand)"/><path d="M9 9h4v11h10v3H9z" fill="#fff"/></svg>
+      Ledger
     </div>
-    <div id="reportOut" style="margin-top:16px"></div>
+    <p>Finansal işlem paneline erişmek için API anahtarınızı girin. Yönetici anahtarı tüm müşterileri, müşteri anahtarı yalnızca kendi hesaplarını görür.</p>
+    <form id="loginForm">
+      <label>API anahtarı
+        <input id="loginKey" type="password" autocomplete="off" required placeholder="X-API-Key">
+      </label>
+      <button class="btn block">Giriş yap</button>
+    </form>
+    <p class="muted" style="margin:16px 0 0;font-size:12px">Docker Compose ile çalışıyorsa varsayılan yönetici anahtarı: <span class="mono">dev-secret-key</span></p>
   </div>
 </section>
-</main>
-<div id="toast"></div>
+
+<!-- ============ app ============ -->
+<div id="app" class="shell hidden">
+  <aside>
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--brand)"/><path d="M9 9h4v11h10v3H9z" fill="#fff"/></svg>
+      Ledger
+    </div>
+    <nav id="nav"></nav>
+    <div class="who">
+      <b id="whoName">—</b>
+      <span class="muted" id="whoRole"></span>
+      <button class="btn secondary sm block" id="logout" style="margin-top:10px">Çıkış yap</button>
+    </div>
+  </aside>
+  <main id="page"></main>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<dialog id="dialog"></dialog>
 
 <script>
-const $ = s => document.querySelector(s);
-const state = { customerId: null, historyPage: 0 };
-const NF = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmt = n => (n == null ? '' : NF.format(n));
-const when = s => new Date(s).toLocaleString('tr-TR');
+'use strict';
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const badge = st => `<span class="badge ${st === 'SUCCESS' ? 'ok' : st === 'FAILED' ? 'err' : ''}">${esc(st)}</span>`;
+const NUM = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n, cur) => n == null ? '—' : `${NUM.format(n)} ${cur ? esc(cur) : ''}`.trim();
+const when = s => new Date(s).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+const day = s => new Date(s + 'T00:00:00Z').toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+const formData = form => Object.fromEntries(new FormData(form));
+const isoOrNull = v => v ? new Date(v).toISOString() : null;
+const TYPE = { DEPOSIT: 'Yükleme', WITHDRAW: 'Çekim', TRANSFER: 'Transfer' };
+const STATUS = { SUCCESS: ['Başarılı', 'ok'], FAILED: ['Başarısız', 'err'], PENDING: ['Beklemede', 'warn'] };
+const badge = st => `<span class="badge ${(STATUS[st] || [])[1] || ''}">${esc((STATUS[st] || [st])[0])}</span>`;
+const ICONS = {
+  overview: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
+  customers: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  accounts: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  money: '<path d="M7 17 17 7M7 7h10v10"/>',
+  batch: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l4 2"/>',
+  reports: '<path d="M3 3v18h18M7 16V9M12 16V5M17 16v-4"/>'
+};
 
-function toast(msg, ok = true) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = 'show ' + (ok ? 'ok' : 'err');
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.className = ''), 4500);
-}
+/* =====================================================================
+   API client: every error carries the server's code, message and requestId
+   ===================================================================== */
+const session = { key: sessionStorage.getItem('apiKey'), role: null, customerId: null, accounts: [] };
 
 async function api(method, path, body, headers = {}) {
   const res = await fetch(path, {
     method,
-    headers: { 'X-API-Key': sessionStorage.getItem('apiKey') || '', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    headers: { 'X-API-Key': session.key || '', ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined
   });
-  let data = null;
-  try { data = await res.json(); } catch (e) { /* empty body */ }
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
-    const detail = data && data.violations && data.violations.length
-      ? data.violations.map(v => `${v.field}: ${v.message}`).join(', ')
-      : (data && data.message) || res.statusText;
-    throw Object.assign(new Error(detail), { status: res.status, data });
+    if (res.status === 401) { logout(); }
+    const detail = data?.violations?.length ? data.violations.map(v => `${v.field}: ${v.message}`).join(' · ') : data?.message;
+    throw Object.assign(new Error(detail || res.statusText), {
+      status: res.status, code: data?.code, requestId: data?.requestId || res.headers.get('X-Request-Id')
+    });
   }
   return { data, status: res.status, replayed: res.headers.get('Idempotent-Replayed') === 'true' };
 }
 
-async function run(fn) {
-  try { await fn(); }
-  catch (e) { toast(e.status === 401 ? 'API anahtarı eksik veya hatalı' : e.message, false); }
+function toast(message, ok = true, meta = '') {
+  const el = document.createElement('div');
+  el.className = 'toast' + (ok ? '' : ' err');
+  el.innerHTML = `${esc(message)}${meta ? `<small>${esc(meta)}</small>` : ''}`;
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), 5000);
 }
 
-function showTab(name) {
-  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === name));
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+const errorMeta = e => [e.code, e.requestId && `istek: ${e.requestId}`].filter(Boolean).join(' · ');
+
+/** Runs an async action, shows a spinner state on the button and a toast on error. */
+async function run(fn, button) {
+  button?.classList.add('loading');
+  try { return await fn(); }
+  catch (e) { toast(e.message, false, errorMeta(e)); }
+  finally { button?.classList.remove('loading'); }
 }
 
-const formData = form => Object.fromEntries(new FormData(form));
-const iso = v => new Date(v).toISOString();
-
-/* ---------- customers & accounts ---------- */
-async function loadCustomers() {
-  const { data } = await api('GET', '/api/v1/customers?size=50&sort=id,desc');
-  $('#customerTable').innerHTML = '<tr><th>ID</th><th>Ad</th><th>E-posta</th><th></th></tr>' + data.content.map(c =>
-    `<tr><td>${c.id}</td><td>${esc(c.fullName)}</td><td>${esc(c.email)}</td>
-     <td><button class="sm" data-act="pick" data-id="${c.id}" data-name="${esc(c.fullName)}">Hesaplar</button></td></tr>`).join('');
+function renderError(e) {
+  return `<div class="notice err"><b>${esc(e.code || 'Hata')}</b> — ${esc(e.message)}<span class="meta">${e.requestId ? 'İstek no: ' + esc(e.requestId) : ''}</span></div>`;
 }
 
-async function loadAccounts() {
-  const { data } = await api('GET', `/api/v1/customers/${state.customerId}/accounts`);
-  $('#accountTable').innerHTML = '<tr><th>ID</th><th>Hesap no</th><th>Birim</th><th class="num">Bakiye</th><th>Durum</th><th></th></tr>' +
-    (data.length ? data.map(a => `<tr><td>${a.id}</td><td class="mono">${esc(a.accountNumber)}</td><td>${esc(a.currency)}</td>
-      <td class="num">${fmt(a.balance)}</td><td><span class="badge ${a.active ? 'ok' : 'err'}">${a.active ? 'Aktif' : 'Pasif'}</span></td>
-      <td><button class="sm" data-act="use" data-id="${a.id}">İşlem</button><button class="sm" data-act="hist" data-id="${a.id}">Geçmiş</button>
-      <button class="sm ghost" data-act="toggle" data-id="${a.id}" data-active="${a.active}">${a.active ? 'Pasifleştir' : 'Aktifleştir'}</button></td></tr>`).join('')
-      : '<tr><td colspan="6" class="muted">Henüz hesap yok.</td></tr>');
+/* =====================================================================
+   Session & routing
+   ===================================================================== */
+async function login(key) {
+  session.key = key;
+  const { data } = await api('GET', '/api/v1/me');
+  sessionStorage.setItem('apiKey', key);
+  session.role = data.role;
+  session.customerId = data.customerId;
+  if (session.role === 'CUSTOMER') {
+    const me = (await api('GET', `/api/v1/customers/${session.customerId}`)).data;
+    $('#whoName').textContent = me.fullName;
+    $('#whoRole').textContent = `Müşteri #${me.id}`;
+  } else {
+    $('#whoName').textContent = 'Yönetici';
+    $('#whoRole').textContent = 'Tam erişim';
+  }
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  buildNav();
+  route();
 }
 
-const actions = {
-  async pick(d) {
-    state.customerId = d.id;
-    $('#accountCard').hidden = false;
-    $('#accountTitle').textContent = `Hesaplar: ${d.name} (#${d.id})`;
-    await loadAccounts();
-  },
-  use(d) {
-    document.querySelectorAll('#money input[name=accountId], #money input[name=sourceAccountId]').forEach(i => (i.value = d.id));
-    showTab('money');
-  },
-  hist(d) {
-    document.querySelector('#historyForm [name=accountId]').value = d.id;
-    showTab('history');
-    return loadHistory(0);
-  },
-  async toggle(d) {
-    await api('PATCH', `/api/v1/accounts/${d.id}/status`, { active: d.active !== 'true' });
-    await loadAccounts();
-  },
-  page(d) { return loadHistory(Number(d.page)); }
+function logout() {
+  sessionStorage.removeItem('apiKey');
+  Object.assign(session, { key: null, role: null, customerId: null, accounts: [] });
+  $('#app').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+  $('#loginKey').value = '';
+}
+
+const PAGES = [
+  ['overview', 'Genel bakış'],
+  ['customers', 'Müşteriler', 'ADMIN'],
+  ['accounts', 'Hesaplar'],
+  ['money', 'Para hareketleri'],
+  ['batch', 'Toplu transfer'],
+  ['history', 'İşlem geçmişi'],
+  ['reports', 'Raporlar']
+];
+
+function buildNav() {
+  $('#nav').innerHTML = PAGES.filter(([, , role]) => !role || role === session.role).map(([id, title]) =>
+    `<a href="#/${id}" data-page="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>${title}</a>`).join('');
+}
+
+function route() {
+  if (!session.role) return;
+  const [name, param] = location.hash.replace(/^#\/?/, '').split('/');
+  const page = PAGES.find(([id, , role]) => id === name && (!role || role === session.role)) ? name : 'overview';
+  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.page === page));
+  run(() => views[page](param));
+}
+window.addEventListener('hashchange', route);
+
+const head = (title, subtitle, actions = '') =>
+  `<div class="page-head"><div><h1>${title}</h1>${subtitle ? `<p>${subtitle}</p>` : ''}</div><div class="toolbar">${actions}</div></div>`;
+
+/** Accounts the user can pick in forms: a customer's own, or the ones an admin looked at last. */
+async function loadAccountsOf(customerId) {
+  session.accounts = (await api('GET', `/api/v1/customers/${customerId}/accounts`)).data;
+  return session.accounts;
+}
+
+const accountOptions = () => `<datalist id="accountList">${session.accounts.map(a =>
+  `<option value="${a.id}">${esc(a.accountNumber)} · ${money(a.balance, a.currency)}</option>`).join('')}</datalist>`;
+
+/* =====================================================================
+   Views
+   ===================================================================== */
+const views = {};
+
+/* ---------- overview ---------- */
+views.overview = async () => {
+  if (session.role === 'CUSTOMER') return customerOverview();
+  const page = $('#page');
+  page.innerHTML = head('Genel bakış', 'Son 30 günün sistem geneli özeti',
+    `<select id="ovCurrency" style="margin:0;width:auto">${['TRY', 'USD', 'EUR', 'GBP'].map(c => `<option>${c}</option>`).join('')}</select>`)
+    + '<div id="ovBody"><div class="empty">Yükleniyor…</div></div>';
+  const load = async () => {
+    const cur = $('#ovCurrency').value;
+    const [summary, periodic, stats] = await Promise.all([
+      api('GET', `/api/v1/reports/summary?currency=${cur}`),
+      api('GET', `/api/v1/reports/periodic?period=DAILY&currency=${cur}`),
+      api('GET', '/api/v1/reports/status-stats')
+    ]).then(r => r.map(x => x.data));
+    $('#ovBody').innerHTML = `
+      <div class="grid g4">
+        ${kpi('Toplam giriş', money(summary.totalInflow, cur), 'Hesaplara yüklenen')}
+        ${kpi('Toplam çıkış', money(summary.totalOutflow, cur), 'Hesaplardan çekilen')}
+        ${kpi('Net akış', money(summary.netFlow, cur), 'Giriş − çıkış')}
+        ${kpi('Transfer hacmi', money(summary.transferVolume, cur), 'Müşteriler arası')}
+      </div>
+      <div class="grid split-2-1">
+        <div class="card"><h2>Günlük hareketler</h2>${barChart(periodic.rows)}</div>
+        <div class="card"><h2>İşlem başarısı</h2>${successRing(stats)}${failureReasons(stats.topFailureReasons)}</div>
+      </div>`;
+  };
+  $('#ovCurrency').addEventListener('change', () => run(load));
+  await load();
 };
 
-/* ---------- money movements ---------- */
-async function submitMoney(form) {
-  const f = formData(form);
-  const body = form.dataset.kind === 'transfers'
-    ? { sourceAccountId: +f.sourceAccountId, targetAccountId: +f.targetAccountId, amount: +f.amount }
-    : { accountId: +f.accountId, amount: +f.amount };
-  const out = $('#moneyResult');
-  try {
-    const { data, replayed } = await api('POST', `/api/v1/transactions/${form.dataset.kind}`, body, { 'Idempotency-Key': crypto.randomUUID() });
-    out.className = 'result ok';
-    out.innerHTML = `${badge(data.status)} ${esc(data.type)} ${fmt(data.amount)} ${esc(data.currency)}<br><span class="mono">${esc(data.referenceNo)}</span>${replayed ? ' (daha önce işlendi)' : ''}`;
-    toast('İşlem tamamlandı');
-  } catch (e) {
-    out.className = 'result err';
-    out.textContent = `${e.data && e.data.code ? e.data.code + ': ' : ''}${e.message}`;
-    if (e.status === 401) toast('API anahtarı eksik veya hatalı', false);
+async function customerOverview() {
+  const accounts = await loadAccountsOf(session.customerId);
+  const totals = accounts.reduce((m, a) => ({ ...m, [a.currency]: (m[a.currency] || 0) + Number(a.balance) }), {});
+  $('#page').innerHTML = head('Genel bakış', 'Hesaplarınızın güncel durumu',
+    '<a class="btn" href="#/money">Para gönder</a>')
+    + `<div class="grid g4">${Object.entries(totals).map(([c, v]) => kpi(`Toplam bakiye (${c})`, money(v, c), `${accounts.filter(a => a.currency === c).length} hesap`)).join('')
+      || '<div class="card empty">Henüz hesabınız yok. Hesaplar sayfasından açabilirsiniz.</div>'}</div>`
+    + (accounts.length ? `<div class="card"><h2>Son işlemler · ${esc(accounts[0].accountNumber)}</h2><div id="recent"></div></div>` : '');
+  if (accounts.length) {
+    const { data } = await api('GET', `/api/v1/accounts/${accounts[0].id}/transactions?size=6`);
+    $('#recent').innerHTML = historyTable(data.content);
   }
 }
 
-/* ---------- history ---------- */
-async function loadHistory(page) {
-  const f = formData($('#historyForm'));
-  if (!f.accountId) return toast('Hesap ID girin', false);
-  const q = new URLSearchParams({ page, size: 10, sortBy: f.sortBy, direction: f.direction });
-  ['type', 'status', 'minAmount', 'maxAmount'].forEach(k => f[k] && q.set(k, f[k]));
-  if (f.from) q.set('from', iso(f.from));
-  if (f.to) q.set('to', iso(f.to));
-  const { data } = await api('GET', `/api/v1/accounts/${f.accountId}/transactions?${q}`);
-  $('#historyTable').innerHTML = '<tr><th>Tarih</th><th>Tür</th><th>Durum</th><th>Yön</th><th class="num">Tutar</th><th class="num">İşlem sonrası bakiye</th><th>Not</th></tr>' +
-    (data.content.length ? data.content.map(t => `<tr><td>${when(t.createdAt)}</td><td>${esc(t.type)}</td><td>${badge(t.status)}</td>
-      <td>${esc(t.direction)}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.balanceAfter)}</td><td>${esc(t.failureReason)}</td></tr>`).join('')
-      : '<tr><td colspan="7" class="muted">Kayıt bulunamadı.</td></tr>');
-  const last = Math.max(data.totalPages - 1, 0);
-  $('#pager').innerHTML = `<button class="ghost sm" data-act="page" data-page="${page - 1}" ${page <= 0 ? 'disabled' : ''}>Önceki</button>
-    <span class="muted">Sayfa ${data.page + 1} / ${last + 1} (toplam ${data.totalElements})</span>
-    <button class="ghost sm" data-act="page" data-page="${page + 1}" ${page >= last ? 'disabled' : ''}>Sonraki</button>`;
+const kpi = (label, value, sub) => `<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+
+/** Grouped bar chart (deposit / withdrawal / transfer per day) drawn as plain SVG. */
+function barChart(rows) {
+  if (!rows.length) return '<div class="empty">Bu aralıkta işlem yok.</div>';
+  const W = 640, H = 220, P = { l: 56, r: 8, t: 10, b: 26 };
+  const series = [['depositTotal', 'var(--in)', 'Yükleme'], ['withdrawalTotal', 'var(--out)', 'Çekim'], ['transferTotal', 'var(--transfer)', 'Transfer']];
+  const max = Math.max(1, ...rows.flatMap(r => series.map(([k]) => Number(r[k]))));
+  const slot = (W - P.l - P.r) / rows.length, bw = Math.max(2, Math.min(14, slot / 4));
+  const y = v => H - P.b - (v / max) * (H - P.t - P.b);
+  const ticks = [0, .25, .5, .75, 1].map(f => max * f);
+  const every = Math.ceil(rows.length / 8);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Günlük işlem tutarları">
+    ${ticks.map(t => `<line class="grid-line" x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${P.l - 8}" y="${y(t) + 4}" text-anchor="end">${compact(t)}</text>`).join('')}
+    ${rows.map((r, i) => {
+      const x0 = P.l + i * slot + slot / 2 - (bw * 3) / 2;
+      return series.map(([k, color, name], j) => `<rect x="${x0 + j * bw}" y="${y(r[k])}" width="${bw - 1}" height="${H - P.b - y(r[k])}" rx="2" fill="${color}"><title>${day(r.periodStart)} · ${name}: ${NUM.format(r[k])}</title></rect>`).join('')
+        + (i % every === 0 ? `<text x="${P.l + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${day(r.periodStart)}</text>` : '');
+    }).join('')}
+  </svg><div class="legend">${series.map(([, c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>`;
+}
+const PCT = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const compact = n => new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+
+function successRing(stats) {
+  const rate = Number(stats.successRatePercent), C = 2 * Math.PI * 34;
+  return `<div class="ring"><svg width="96" height="96" viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="34" fill="none" stroke="var(--err-soft)" stroke-width="9"/>
+      <circle cx="40" cy="40" r="34" fill="none" stroke="var(--ok)" stroke-width="9" stroke-linecap="round"
+        stroke-dasharray="${(rate / 100) * C} ${C}" transform="rotate(-90 40 40)"/>
+      <text x="40" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">%${PCT.format(rate)}</text></svg>
+    <div><div><b>${stats.successCount}</b> <span class="muted">başarılı</span></div><div><b>${stats.failedCount}</b> <span class="muted">başarısız</span></div>
+    <div><b>${stats.total}</b> <span class="muted">toplam işlem</span></div></div></div>`;
 }
 
+function failureReasons(reasons) {
+  if (!reasons.length) return '<p class="muted" style="margin:18px 0 0">Başarısız işlem yok.</p>';
+  const max = Math.max(...reasons.map(r => r.count));
+  return '<h3 style="margin-top:20px">En sık hata nedenleri</h3><div class="bar-list">' + reasons.slice(0, 5).map(r =>
+    `<div><span>${esc(r.reason)}</span><b>${r.count}</b></div><div class="track"><div class="fill" style="width:${(r.count / max) * 100}%"></div></div>`).join('') + '</div>';
+}
+
+/* ---------- customers (admin) ---------- */
+views.customers = async () => {
+  $('#page').innerHTML = head('Müşteriler', 'Müşteri oluşturun, düzenleyin ve API anahtarı verin')
+    + `<div class="grid split-1-2">
+        <div class="card"><h2>Yeni müşteri</h2>
+          <form id="customerForm">
+            <label>Ad soyad<input name="fullName" required maxlength="150"></label>
+            <label>E-posta<input name="email" type="email" required maxlength="150"></label>
+            <button class="btn block">Müşteri oluştur</button>
+          </form></div>
+        <div class="card"><div class="toolbar" style="margin-bottom:14px"><h2 style="margin:0">Tüm müşteriler</h2></div><div id="customerList"></div></div>
+      </div>`;
+  $('#customerForm').addEventListener('submit', e => {
+    e.preventDefault();
+    run(async () => {
+      const { data } = await api('POST', '/api/v1/customers', formData(e.target));
+      e.target.reset();
+      toast(`${data.fullName} oluşturuldu`);
+      await loadCustomers(0);
+    }, e.submitter);
+  });
+  await loadCustomers(0);
+};
+
+async function loadCustomers(page) {
+  const { data } = await api('GET', `/api/v1/customers?size=10&page=${page}&sort=id,desc`);
+  $('#customerList').innerHTML = data.content.length ? `<div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Ad soyad</th><th>E-posta</th><th>Kayıt</th><th></th></tr></thead><tbody>
+    ${data.content.map(c => `<tr><td>${c.id}</td><td><b>${esc(c.fullName)}</b></td><td>${esc(c.email)}</td><td class="muted">${when(c.createdAt)}</td>
+      <td class="num"><a class="btn secondary sm" href="#/accounts/${c.id}">Hesaplar</a>
+      <button class="btn secondary sm" data-edit='${esc(JSON.stringify(c))}'>Düzenle</button>
+      <button class="btn secondary sm" data-key="${c.id}">API anahtarı</button></td></tr>`).join('')}
+    </tbody></table></div>${pager(data, 'customers')}` : '<div class="empty">Henüz müşteri yok.</div>';
+  $$('[data-edit]').forEach(b => b.addEventListener('click', () => editCustomer(JSON.parse(b.dataset.edit))));
+  $$('[data-key]').forEach(b => b.addEventListener('click', () => issueKey(b.dataset.key)));
+  $$('[data-pager=customers]').forEach(b => b.addEventListener('click', () => run(() => loadCustomers(+b.dataset.to))));
+}
+
+function editCustomer(c) {
+  const d = $('#dialog');
+  d.innerHTML = `<h2>Müşteriyi düzenle</h2><form method="dialog" id="editForm">
+    <label>Ad soyad<input name="fullName" required maxlength="150" value="${esc(c.fullName)}"></label>
+    <label>E-posta<input name="email" type="email" required maxlength="150" value="${esc(c.email)}"></label>
+    <div class="toolbar"><span class="spacer"></span><button class="btn secondary" value="cancel" formnovalidate>Vazgeç</button><button class="btn" value="save">Kaydet</button></div></form>`;
+  d.showModal();
+  $('#editForm').addEventListener('submit', e => {
+    if (e.submitter?.value !== 'save') return;
+    e.preventDefault();
+    run(async () => {
+      await api('PUT', `/api/v1/customers/${c.id}`, formData(e.target));
+      d.close();
+      toast('Müşteri güncellendi');
+      await loadCustomers(0);
+    }, e.submitter);
+  });
+}
+
+async function issueKey(customerId) {
+  if (!confirm('Yeni anahtar verilirse müşterinin mevcut anahtarı geçersiz olur. Devam edilsin mi?')) return;
+  const { data } = await api('POST', `/api/v1/customers/${customerId}/api-key`);
+  const d = $('#dialog');
+  d.innerHTML = `<h2>API anahtarı oluşturuldu</h2>
+    <p class="muted">Bu anahtar yalnızca şimdi gösterilir; sunucuda sadece özeti (SHA-256) saklanır.</p>
+    <div class="secret"><input readonly value="${esc(data.apiKey)}" id="secretKey"><button class="btn secondary" id="copyKey">Kopyala</button></div>
+    <form method="dialog"><button class="btn block">Tamam</button></form>`;
+  d.showModal();
+  $('#copyKey').addEventListener('click', async () => { await navigator.clipboard.writeText(data.apiKey); toast('Kopyalandı'); });
+}
+
+/* ---------- accounts ---------- */
+views.accounts = async customerParam => {
+  const customerId = session.role === 'CUSTOMER' ? session.customerId : customerParam;
+  if (!customerId) {
+    $('#page').innerHTML = head('Hesaplar', 'Hesaplarını görmek istediğiniz müşteriyi seçin')
+      + `<div class="card"><form id="pickCustomer" class="row"><label>Müşteri no<input name="id" type="number" min="1" required></label><button class="btn">Göster</button></form>
+         <p class="muted" style="margin:14px 0 0">Ya da <a href="#/customers">Müşteriler</a> sayfasından seçin.</p></div>`;
+    $('#pickCustomer').addEventListener('submit', e => { e.preventDefault(); location.hash = `#/accounts/${formData(e.target).id}`; });
+    return;
+  }
+  const customer = (await api('GET', `/api/v1/customers/${customerId}`)).data;
+  const accounts = await loadAccountsOf(customerId);
+  $('#page').innerHTML = head(session.role === 'ADMIN' ? esc(customer.fullName) : 'Hesaplarım', `${esc(customer.email)} · ${accounts.length} hesap`,
+    `<form id="openForm" class="toolbar"><select name="currency" style="margin:0;width:auto">${['TRY', 'USD', 'EUR', 'GBP'].map(c => `<option>${c}</option>`).join('')}</select><button class="btn">Yeni hesap aç</button></form>`)
+    + (accounts.length ? `<div class="grid g3">${accounts.map(accountCard).join('')}</div>` : '<div class="card empty">Bu müşterinin henüz hesabı yok.</div>')
+    + '<div id="statement"></div>';
+  $('#openForm').addEventListener('submit', e => {
+    e.preventDefault();
+    run(async () => {
+      await api('POST', `/api/v1/customers/${customerId}/accounts`, formData(e.target));
+      toast('Hesap açıldı');
+      await views.accounts(customerId);
+    }, e.submitter);
+  });
+  $$('[data-toggle]').forEach(b => b.addEventListener('click', () => run(async () => {
+    const active = b.dataset.active !== 'true';
+    await api('PATCH', `/api/v1/accounts/${b.dataset.toggle}/status`, { active });
+    toast(active ? 'Hesap aktifleştirildi' : 'Hesap pasifleştirildi');
+    await views.accounts(customerId);
+  }, b)));
+  $$('[data-statement]').forEach(b => b.addEventListener('click', () => run(() => showStatement(b.dataset.statement), b)));
+};
+
+const accountCard = a => `<div class="card acc ${a.active ? '' : 'inactive'}">
+  <span class="cur">${esc(a.currency)}</span>
+  <div class="no">${esc(a.accountNumber)}</div>
+  <div class="bal">${money(a.balance)}</div>
+  <div>${a.active ? '<span class="badge ok">Aktif</span>' : '<span class="badge err">Pasif</span>'} <span class="muted" style="font-size:12px">Hesap #${a.id}</span></div>
+  <div class="actions">
+    <a class="btn sm" href="#/money/${a.id}">İşlem yap</a>
+    <a class="btn secondary sm" href="#/history/${a.id}">Geçmiş</a>
+    <button class="btn secondary sm" data-statement="${a.id}">Ekstre</button>
+    <button class="btn secondary sm" data-toggle="${a.id}" data-active="${a.active}">${a.active ? 'Pasifleştir' : 'Aktifleştir'}</button>
+  </div></div>`;
+
+async function showStatement(accountId) {
+  const { data } = await api('GET', `/api/v1/reports/accounts/${accountId}`);
+  $('#statement').innerHTML = `<div class="card"><h2>Hesap #${accountId} · son 30 gün</h2>${statementGrid(data)}</div>`;
+  $('#statement').scrollIntoView({ behavior: 'smooth' });
+}
+
+const statementGrid = s => `<div class="grid g4" style="margin:0">
+  ${kpi('Toplam giriş', `<span class="amount-in">${money(s.totalIn, s.currency)}</span>`, `Yükleme ${money(s.depositTotal)} · Gelen ${money(s.transferInTotal)}`)}
+  ${kpi('Toplam çıkış', `<span class="amount-out">${money(s.totalOut, s.currency)}</span>`, `Çekim ${money(s.withdrawalTotal)} · Giden ${money(s.transferOutTotal)}`)}
+  ${kpi('Net değişim', money(s.netChange, s.currency), 'Giriş − çıkış')}
+  ${kpi('İşlemler', `${s.successfulCount} <span class="muted" style="font-size:14px">/ ${s.failedCount} başarısız</span>`, 'Başarılı / başarısız')}</div>`;
+
+/* ---------- single money movements ---------- */
+views.money = async accountParam => {
+  if (session.role === 'CUSTOMER') await loadAccountsOf(session.customerId);
+  $('#page').innerHTML = head('Para hareketleri', 'Her gönderim benzersiz bir Idempotency-Key taşır; aynı istek iki kez işlenmez.')
+    + `<div class="grid split-even">
+      <div class="card">
+        <div class="seg" id="moneyKind" style="margin-bottom:18px">
+          <button data-kind="deposits" class="active">Para yatır</button><button data-kind="withdrawals">Para çek</button><button data-kind="transfers">Transfer</button>
+        </div>
+        <form id="moneyForm">
+          <label id="accLabel">Hesap <small>(numara yazın veya listeden seçin)</small><input name="account" list="accountList" type="number" min="1" required value="${esc(accountParam || '')}"></label>
+          <label id="targetLabel" class="hidden">Alıcı hesap <small>(başka bir müşterinin hesabı olabilir)</small><input name="target" type="number" min="1"></label>
+          <label>Tutar<input name="amount" type="number" step="0.01" min="0.01" max="999999999999999.99" required placeholder="0,00"></label>
+          <button class="btn block" id="moneySubmit">Para yatır</button>
+        </form>${accountOptions()}
+      </div>
+      <div class="card"><h2>Dekont</h2><div id="receipt"><div class="empty">Henüz işlem yapılmadı.</div></div></div>
+    </div>`;
+  let kind = 'deposits';
+  const labels = { deposits: 'Para yatır', withdrawals: 'Para çek', transfers: 'Transferi gönder' };
+  $('#moneyKind').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    kind = b.dataset.kind;
+    $$('#moneyKind button').forEach(x => x.classList.toggle('active', x === b));
+    $('#targetLabel').classList.toggle('hidden', kind !== 'transfers');
+    $('#moneyForm [name=target]').required = kind === 'transfers';
+    $('#accLabel').firstChild.textContent = kind === 'transfers' ? 'Gönderen hesap ' : 'Hesap ';
+    $('#moneySubmit').textContent = labels[kind];
+  });
+  $('#moneyForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = formData(e.target);
+    const body = kind === 'transfers'
+      ? { sourceAccountId: +f.account, targetAccountId: +f.target, amount: Number(f.amount) }
+      : { accountId: +f.account, amount: Number(f.amount) };
+    run(async () => {
+      try {
+        const { data, replayed } = await api('POST', `/api/v1/transactions/${kind}`, body, { 'Idempotency-Key': crypto.randomUUID() });
+        $('#receipt').innerHTML = receipt(data, replayed);
+        e.target.amount.value = '';
+        toast('İşlem tamamlandı');
+      } catch (err) {
+        $('#receipt').innerHTML = renderError(err);
+      }
+    }, e.submitter);
+  });
+};
+
+const receipt = (t, replayed) => `<table>
+  <tr><td class="muted">Durum</td><td class="num">${badge(t.status)}</td></tr>
+  <tr><td class="muted">İşlem türü</td><td class="num">${TYPE[t.type]}</td></tr>
+  <tr><td class="muted">Tutar</td><td class="num"><b>${money(t.amount, t.currency)}</b></td></tr>
+  ${t.sourceAccountId ? `<tr><td class="muted">Gönderen hesap</td><td class="num">#${t.sourceAccountId}</td></tr>` : ''}
+  ${t.targetAccountId ? `<tr><td class="muted">Alıcı hesap</td><td class="num">#${t.targetAccountId}</td></tr>` : ''}
+  <tr><td class="muted">Tarih</td><td class="num">${when(t.createdAt)}</td></tr>
+  <tr><td class="muted">Referans no</td><td class="num mono">${esc(t.referenceNo)}</td></tr></table>
+  ${replayed ? '<div class="notice ok">Bu istek daha önce işlenmişti; aynı sonuç döndürüldü.</div>' : ''}`;
+
+/* ---------- batch transfers ---------- */
+views.batch = async () => {
+  if (session.role === 'CUSTOMER') await loadAccountsOf(session.customerId);
+  $('#page').innerHTML = head('Toplu transfer', 'Tek istekte en fazla 100 transfer (ör. maaş ödemesi)')
+    + `<div class="card">
+        <div class="batch-row batch-head"><span>#</span><span>Gönderen hesap</span><span>Alıcı hesap</span><span>Tutar</span><span></span></div>
+        <div id="batchRows"></div>${accountOptions()}
+        <div class="toolbar" style="margin-top:14px">
+          <button class="btn secondary" id="addRow">+ Satır ekle</button>
+          <label class="switch"><input type="checkbox" id="atomic" checked> Ya hepsi ya hiçbiri <small class="muted">(tek veritabanı işlemi)</small></label>
+          <span class="spacer"></span>
+          <span class="muted" id="batchTotal"></span>
+          <button class="btn" id="sendBatch">Toplu gönder</button>
+        </div>
+      </div><div id="batchResult"></div>`;
+  const rows = $('#batchRows');
+  const addRow = (src = '') => {
+    const row = document.createElement('div');
+    row.className = 'batch-row';
+    row.innerHTML = `<span class="idx"></span>
+      <input name="source" type="number" min="1" list="accountList" placeholder="Gönderen hesap" value="${esc(src)}" aria-label="Gönderen hesap">
+      <input name="target" type="number" min="1" placeholder="Alıcı hesap" aria-label="Alıcı hesap">
+      <input name="amount" class="amount" type="number" step="0.01" min="0.01" placeholder="Tutar" aria-label="Tutar">
+      <button class="icon-btn" title="Satırı sil" aria-label="Satırı sil">✕</button>`;
+    row.querySelector('button').addEventListener('click', () => { row.remove(); renumber(); });
+    rows.append(row);
+    renumber();
+  };
+  const renumber = () => {
+    $$('.batch-row', rows).forEach((r, i) => (r.querySelector('.idx').textContent = i));
+    const total = $$('.batch-row [name=amount]', rows).reduce((s, i) => s + (Number(i.value) || 0), 0);
+    $('#batchTotal').textContent = `${$$('.batch-row', rows).length} satır · toplam ${NUM.format(total)}`;
+  };
+  rows.addEventListener('input', renumber);
+  $('#addRow').addEventListener('click', () => addRow($('.batch-row [name=source]', rows)?.value || ''));
+  [1, 2, 3].forEach(() => addRow(session.accounts[0]?.id || ''));
+  $('#sendBatch').addEventListener('click', e => {
+    const transfers = $$('.batch-row', rows).map(r => ({
+      sourceAccountId: +r.querySelector('[name=source]').value,
+      targetAccountId: +r.querySelector('[name=target]').value,
+      amount: Number(r.querySelector('[name=amount]').value)
+    }));
+    if (transfers.some(t => !t.sourceAccountId || !t.targetAccountId || !(t.amount > 0))) {
+      return toast('Her satırda gönderen, alıcı ve pozitif tutar olmalı', false);
+    }
+    const atomic = $('#atomic').checked;
+    run(async () => {
+      try {
+        const { data } = await api('POST', '/api/v1/transactions/transfers/batch', { atomic, transfers }, { 'Idempotency-Key': crypto.randomUUID().slice(0, 36) });
+        $('#batchResult').innerHTML = batchResult(data, transfers);
+        toast(`${data.succeeded} transfer başarılı${data.failed ? `, ${data.failed} başarısız` : ''}`, data.failed === 0);
+      } catch (err) {
+        $('#batchResult').innerHTML = `<div class="card">${renderError(err)}${atomic ? '<p class="muted" style="margin:12px 0 0">Atomik modda hiçbir transfer uygulanmadı.</p>' : ''}</div>`;
+      }
+    }, e.currentTarget);
+  });
+};
+
+const batchResult = (r, requested) => `<div class="card"><div class="toolbar" style="margin-bottom:14px"><h2 style="margin:0">Sonuç</h2><span class="spacer"></span>
+  <span class="badge ok">${r.succeeded} başarılı</span>${r.failed ? `<span class="badge err">${r.failed} başarısız</span>` : ''}</div>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>Durum</th><th>Gönderen</th><th>Alıcı</th><th class="num">Tutar</th><th>Referans / hata</th></tr></thead><tbody>
+  ${r.items.map(i => `<tr><td>${i.index}</td><td>${i.succeeded ? badge('SUCCESS') : badge('FAILED')}</td>
+    <td>#${requested[i.index].sourceAccountId}</td><td>#${requested[i.index].targetAccountId}</td>
+    <td class="num">${i.transaction ? money(i.transaction.amount, i.transaction.currency) : money(requested[i.index].amount)}</td>
+    <td>${i.transaction ? `<span class="mono">${esc(i.transaction.referenceNo)}</span>` : `<b>${esc(i.errorCode)}</b> <span class="muted">${esc(i.message)}</span>`}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
+
+/* ---------- history ---------- */
+const historyState = { sortBy: 'CREATED_AT', direction: 'DESC' };
+
+views.history = async accountParam => {
+  if (session.role === 'CUSTOMER') await loadAccountsOf(session.customerId);
+  $('#page').innerHTML = head('İşlem geçmişi', 'Filtreleyin, sıralayın, sayfalayın; başarısız denemeler de kayıtlıdır.')
+    + `<div class="card"><form id="historyForm">
+        <div class="row">
+          <label>Hesap<input name="accountId" type="number" min="1" list="accountList" required value="${esc(accountParam || session.accounts[0]?.id || '')}"></label>
+          <label>Tür<select name="type"><option value="">Tümü</option>${Object.entries(TYPE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label>Durum<select name="status"><option value="">Tümü</option>${Object.entries(STATUS).map(([k, [v]]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label>En az tutar<input name="minAmount" type="number" step="0.01" min="0"></label>
+          <label>En çok tutar<input name="maxAmount" type="number" step="0.01" min="0"></label>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label>Başlangıç<input name="from" type="datetime-local"></label>
+          <label>Bitiş <small>(hariç)</small><input name="to" type="datetime-local"></label>
+          <label>Sayfa boyutu<select name="size"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
+          <button class="btn">Filtrele</button>
+          <button class="btn secondary" type="button" id="exportCsv">CSV indir</button>
+        </div></form>${accountOptions()}</div>
+      <div class="card" id="historyOut"><div class="empty">Bir hesap seçip filtreleyin.</div></div>`;
+  $('#historyForm').addEventListener('submit', e => { e.preventDefault(); run(() => loadHistory(0), e.submitter); });
+  $('#exportCsv').addEventListener('click', exportCsv);
+  if ($('#historyForm [name=accountId]').value) await loadHistory(0);
+};
+
+let lastHistory = [];
+async function loadHistory(page) {
+  const f = formData($('#historyForm'));
+  const q = new URLSearchParams({ page, size: f.size, sortBy: historyState.sortBy, direction: historyState.direction });
+  ['type', 'status', 'minAmount', 'maxAmount'].forEach(k => f[k] && q.set(k, f[k]));
+  if (f.from) q.set('from', isoOrNull(f.from));
+  if (f.to) q.set('to', isoOrNull(f.to));
+  const out = $('#historyOut');
+  try {
+    const { data } = await api('GET', `/api/v1/accounts/${f.accountId}/transactions?${q}`);
+    lastHistory = data.content;
+    out.innerHTML = historyTable(data.content, true) + pager(data, 'history');
+    $$('[data-pager=history]').forEach(b => b.addEventListener('click', () => run(() => loadHistory(+b.dataset.to))));
+    $$('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+      historyState.direction = historyState.sortBy === th.dataset.sort && historyState.direction === 'DESC' ? 'ASC' : 'DESC';
+      historyState.sortBy = th.dataset.sort;
+      run(() => loadHistory(0));
+    }));
+  } catch (e) { out.innerHTML = renderError(e); }
+}
+
+function historyTable(rows, sortable = false) {
+  if (!rows.length) return '<div class="empty">Kayıt bulunamadı.</div>';
+  const arrow = k => historyState.sortBy === k ? (historyState.direction === 'DESC' ? ' ↓' : ' ↑') : '';
+  const th = (k, label, cls = '') => sortable ? `<th class="sortable ${cls}" data-sort="${k}">${label}${arrow(k)}</th>` : `<th class="${cls}">${label}</th>`;
+  return `<div class="table-wrap"><table><thead><tr>${th('CREATED_AT', 'Tarih')}<th>Tür</th><th>Durum</th><th>Karşı hesap</th>${th('AMOUNT', 'Tutar', 'num')}<th class="num">Sonraki bakiye</th><th>Açıklama</th></tr></thead><tbody>
+    ${rows.map(t => {
+      const incoming = t.direction === 'IN';
+      const other = incoming ? t.sourceAccountId : t.targetAccountId;
+      return `<tr><td>${when(t.createdAt)}</td><td>${TYPE[t.type]}</td><td>${badge(t.status)}</td><td>${other ? '#' + other : '<span class="muted">—</span>'}</td>
+        <td class="num ${t.status === 'SUCCESS' ? (incoming ? 'amount-in' : 'amount-out') : 'muted'}">${incoming ? '+' : '−'}${money(t.amount, t.currency)}</td>
+        <td class="num">${money(t.balanceAfter)}</td><td class="muted">${esc(t.failureReason || '')}<span class="mono" title="Referans no"> ${esc(t.referenceNo.slice(0, 8))}</span></td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+
+function exportCsv() {
+  if (!lastHistory.length) return toast('Önce kayıtları getirin', false);
+  const cols = ['createdAt', 'referenceNo', 'type', 'status', 'direction', 'amount', 'currency', 'balanceAfter', 'sourceAccountId', 'targetAccountId', 'failureReason'];
+  const csv = [cols.join(';'), ...lastHistory.map(t => cols.map(c => `"${String(t[c] ?? '').replace(/"/g, '""')}"`).join(';'))].join('\n');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })), download: 'islem-gecmisi.csv' });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const pager = (data, id) => data.totalPages <= 1 ? `<div class="pager muted">${data.totalElements} kayıt</div>` :
+  `<div class="pager"><span class="muted">${data.totalElements} kayıt · sayfa ${data.page + 1} / ${data.totalPages}</span>
+   <button class="btn secondary sm" data-pager="${id}" data-to="${data.page - 1}" ${data.page === 0 ? 'disabled' : ''}>← Önceki</button>
+   <button class="btn secondary sm" data-pager="${id}" data-to="${data.page + 1}" ${data.page + 1 >= data.totalPages ? 'disabled' : ''}>Sonraki →</button></div>`;
+
 /* ---------- reports ---------- */
-const kv = (obj, labels) => '<table>' + Object.entries(labels).map(([k, l]) =>
-  `<tr><td>${l}</td><td class="num">${typeof obj[k] === 'number' ? fmt(obj[k]) : esc(obj[k])}</td></tr>`).join('') + '</table>';
+views.reports = async () => {
+  const admin = session.role === 'ADMIN';
+  if (!admin) await loadAccountsOf(session.customerId);
+  $('#page').innerHTML = head('Raporlar', 'Tarih boş bırakılırsa son 30 gün kullanılır; aralık [başlangıç, bitiş) şeklindedir.')
+    + `<div class="card"><form id="reportForm">
+        <div class="seg" id="reportKind" style="margin-bottom:16px">
+          ${admin ? '<button type="button" data-kind="periodic" class="active">Dönemsel</button><button type="button" data-kind="summary">Giriş / çıkış</button><button type="button" data-kind="stats">Başarı istatistiği</button>' : ''}
+          <button type="button" data-kind="account" class="${admin ? '' : 'active'}">Hesap raporu</button>
+        </div>
+        <div class="row">
+          <label data-for="periodic summary">Para birimi<select name="currency">${['TRY', 'USD', 'EUR', 'GBP'].map(c => `<option>${c}</option>`).join('')}</select></label>
+          <label data-for="periodic">Dönem<select name="period"><option value="DAILY">Günlük</option><option value="WEEKLY">Haftalık</option><option value="MONTHLY">Aylık</option></select></label>
+          <label data-for="account">Hesap<input name="accountId" type="number" min="1" list="accountList" value="${esc(session.accounts[0]?.id || '')}"></label>
+          <label>Başlangıç<input name="from" type="datetime-local"></label>
+          <label>Bitiş<input name="to" type="datetime-local"></label>
+          <button class="btn">Raporu getir</button>
+        </div></form>${accountOptions()}</div>
+      <div id="reportOut"></div>`;
+  let kind = admin ? 'periodic' : 'account';
+  const sync = () => $$('#reportForm [data-for]').forEach(l => l.classList.toggle('hidden', !l.dataset.for.split(' ').includes(kind)));
+  $('#reportKind').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    kind = b.dataset.kind;
+    $$('#reportKind button').forEach(x => x.classList.toggle('active', x === b));
+    sync();
+    run(() => report(kind));
+  });
+  $('#reportForm').addEventListener('submit', e => { e.preventDefault(); run(() => report(kind), e.submitter); });
+  sync();
+  await report(kind);
+};
 
 async function report(kind) {
   const f = formData($('#reportForm'));
   const q = new URLSearchParams();
-  if (f.from) q.set('from', iso(f.from));
-  if (f.to) q.set('to', iso(f.to));
+  if (f.from) q.set('from', isoOrNull(f.from));
+  if (f.to) q.set('to', isoOrNull(f.to));
   const out = $('#reportOut');
-  if (kind === 'summary' || kind === 'periodic') q.set('currency', f.currency);
-  if (kind === 'summary') {
-    const { data } = await api('GET', `/api/v1/reports/summary?${q}`);
-    out.innerHTML = kv(data, { totalInflow: 'Toplam giriş (yüklemeler)', totalOutflow: 'Toplam çıkış (çekimler)', netFlow: 'Net akış', transferVolume: 'Transfer hacmi' });
-  } else if (kind === 'periodic') {
-    q.set('period', f.period);
-    const { data } = await api('GET', `/api/v1/reports/periodic?${q}`);
-    out.innerHTML = '<table><tr><th>Dönem başı</th><th class="num">İşlem</th><th class="num">Başarılı</th><th class="num">Başarısız</th><th class="num">Yükleme</th><th class="num">Çekim</th><th class="num">Transfer</th></tr>' +
-      (data.rows.length ? data.rows.map(r => `<tr><td>${esc(r.periodStart)}</td><td class="num">${r.totalCount}</td><td class="num">${r.successCount}</td><td class="num">${r.failedCount}</td>
-        <td class="num">${fmt(r.depositTotal)}</td><td class="num">${fmt(r.withdrawalTotal)}</td><td class="num">${fmt(r.transferTotal)}</td></tr>`).join('')
-        : '<tr><td colspan="7" class="muted">Bu aralıkta işlem yok.</td></tr>') + '</table>';
-  } else if (kind === 'account') {
-    if (!f.accountId) return toast('Hesap ID girin', false);
-    const { data } = await api('GET', `/api/v1/reports/accounts/${f.accountId}?${q}`);
-    out.innerHTML = kv(data, { currency: 'Para birimi', depositTotal: 'Yüklemeler', withdrawalTotal: 'Çekimler', transferInTotal: 'Gelen transferler', transferOutTotal: 'Giden transferler',
-      totalIn: 'Toplam giriş', totalOut: 'Toplam çıkış', netChange: 'Net değişim', successfulCount: 'Başarılı işlem', failedCount: 'Başarısız işlem' });
-  } else {
-    const { data } = await api('GET', `/api/v1/reports/status-stats?${q}`);
-    out.innerHTML = kv(data, { total: 'Toplam işlem', successCount: 'Başarılı', failedCount: 'Başarısız', pendingCount: 'Beklemede', successRatePercent: 'Başarı oranı (%)' }) +
-      (data.topFailureReasons.length ? '<h2 style="margin-top:16px">En sık hata nedenleri</h2><table>' +
-        data.topFailureReasons.map(r => `<tr><td>${esc(r.reason)}</td><td class="num">${r.count}</td></tr>`).join('') + '</table>' : '');
-  }
+  try {
+    if (kind === 'periodic') {
+      q.set('currency', f.currency); q.set('period', f.period);
+      const { data } = await api('GET', `/api/v1/reports/periodic?${q}`);
+      out.innerHTML = `<div class="card"><h2>${{ DAILY: 'Günlük', WEEKLY: 'Haftalık', MONTHLY: 'Aylık' }[data.period]} rapor · ${esc(data.currency)}</h2>${barChart(data.rows)}</div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>Dönem başı</th><th class="num">İşlem</th><th class="num">Başarılı</th><th class="num">Başarısız</th><th class="num">Yükleme</th><th class="num">Çekim</th><th class="num">Transfer</th></tr></thead><tbody>
+        ${data.rows.map(r => `<tr><td>${esc(r.periodStart)}</td><td class="num">${r.totalCount}</td><td class="num">${r.successCount}</td><td class="num">${r.failedCount}</td>
+          <td class="num amount-in">${money(r.depositTotal)}</td><td class="num amount-out">${money(r.withdrawalTotal)}</td><td class="num">${money(r.transferTotal)}</td></tr>`).join('')
+          || '<tr><td colspan="7" class="empty">Bu aralıkta işlem yok.</td></tr>'}</tbody></table></div></div>`;
+    } else if (kind === 'summary') {
+      q.set('currency', f.currency);
+      const { data } = await api('GET', `/api/v1/reports/summary?${q}`);
+      out.innerHTML = `<div class="grid g4">${kpi('Toplam giriş', money(data.totalInflow, data.currency), 'Başarılı yüklemeler')}${kpi('Toplam çıkış', money(data.totalOutflow, data.currency), 'Başarılı çekimler')}
+        ${kpi('Net akış', money(data.netFlow, data.currency), 'Giriş − çıkış')}${kpi('Transfer hacmi', money(data.transferVolume, data.currency), 'Sistemi terk etmez')}</div>`;
+    } else if (kind === 'stats') {
+      const { data } = await api('GET', `/api/v1/reports/status-stats?${q}`);
+      out.innerHTML = `<div class="grid g2"><div class="card"><h2>Başarı oranı</h2>${successRing(data)}</div><div class="card"><h2>Hata nedenleri</h2>${failureReasons(data.topFailureReasons)}</div></div>`;
+    } else {
+      if (!f.accountId) return toast('Hesap seçin', false);
+      const { data } = await api('GET', `/api/v1/reports/accounts/${f.accountId}?${q}`);
+      out.innerHTML = `<div class="card"><h2>Hesap #${data.accountId} finansal hareket raporu</h2>${statementGrid(data)}</div>`;
+    }
+  } catch (e) { out.innerHTML = `<div class="card">${renderError(e)}</div>`; }
 }
 
-/* ---------- wiring ---------- */
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
-document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]');
-  if (b) run(() => actions[b.dataset.act](b.dataset));
-  const r = e.target.closest('button[data-rep]');
-  if (r) run(() => report(r.dataset.rep));
+/* =====================================================================
+   Start
+   ===================================================================== */
+$('#loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  run(() => login($('#loginKey').value.trim()).catch(err => {
+    session.key = null;
+    throw Object.assign(err, { message: err.status === 401 ? 'API anahtarı geçersiz' : err.message });
+  }), e.submitter);
 });
-$('#customerForm').addEventListener('submit', e => { e.preventDefault(); run(async () => {
-  await api('POST', '/api/v1/customers', formData(e.target)); e.target.reset(); toast('Müşteri oluşturuldu'); await loadCustomers(); }); });
-$('#accountForm').addEventListener('submit', e => { e.preventDefault(); run(async () => {
-  await api('POST', `/api/v1/customers/${state.customerId}/accounts`, formData(e.target)); toast('Hesap açıldı'); await loadAccounts(); }); });
-document.querySelectorAll('#money form').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); submitMoney(f); }));
-$('#historyForm').addEventListener('submit', e => { e.preventDefault(); run(() => loadHistory(0)); });
-$('#saveKey').addEventListener('click', () => { sessionStorage.setItem('apiKey', $('#apiKey').value.trim()); run(loadCustomers); });
+$('#logout').addEventListener('click', logout);
 
-$('#apiKey').value = sessionStorage.getItem('apiKey') || '';
-if ($('#apiKey').value) run(loadCustomers);
+if (session.key) {
+  login(session.key).catch(() => logout());
+} else {
+  logout();
+}
 </script>
 </body>
 </html>
