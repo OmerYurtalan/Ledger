@@ -20,7 +20,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,7 +43,7 @@ class MoneyMovementServiceTest {
     @BeforeEach
     void setUp() {
         service = new MoneyMovementService(posting, failureRecorder, transactions,
-                new PostingRetryProperties(3, Duration.ZERO));
+                new LockConflictRetrier(new PostingRetryProperties(3, Duration.ZERO)));
     }
 
     private static FinancialTransaction stored(MovementCommand command) {
@@ -98,17 +97,7 @@ class MoneyMovementServiceTest {
 
         assertThatThrownBy(() -> service.execute(command)).isSameAs(failure);
 
-        verify(failureRecorder).record(command, "no money");
-    }
-
-    @Test
-    void failureToRecordTheFailureNeverMasksTheBusinessError() {
-        MovementCommand command = MovementCommand.withdraw(1L, HUNDRED, null);
-        BusinessRuleException failure = new BusinessRuleException(ErrorCode.INSUFFICIENT_FUNDS, "no money");
-        when(posting.post(command)).thenThrow(failure);
-        doThrow(new DataIntegrityViolationException("dup")).when(failureRecorder).record(command, "no money");
-
-        assertThatThrownBy(() -> service.execute(command)).isSameAs(failure);
+        verify(failureRecorder).recordQuietly(command, "no money");
     }
 
     @Test
