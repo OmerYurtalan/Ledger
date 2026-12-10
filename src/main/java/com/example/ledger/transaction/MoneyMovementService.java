@@ -1,15 +1,15 @@
 package com.example.ledger.transaction;
 
+import com.example.ledger.common.BusinessRuleException;
 import com.example.ledger.common.ConflictException;
 import com.example.ledger.common.ErrorCode;
 import com.example.ledger.common.InvalidRequestException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
-import com.example.ledger.common.BusinessRuleException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 /**
  * Deliberately NOT transactional: the database transaction lives in PostingService, so a
  * duplicate idempotency key can be resolved after the losing transaction has been rolled back.
@@ -56,6 +56,7 @@ public class MoneyMovementService {
             throw ex;
         }
     }
+
     private void recordFailureQuietly(MovementCommand command, BusinessRuleException cause) {
         try {
             failureRecorder.record(command, cause.getMessage());
@@ -64,6 +65,7 @@ public class MoneyMovementService {
             log.warn("Could not record failed {} attempt: {}", command.type(), recordingError.getMessage());
         }
     }
+
     private void validate(MovementCommand command) {
         String key = command.idempotencyKey();
         if (key != null && (key.isBlank() || key.length() > MAX_IDEMPOTENCY_KEY_LENGTH)) {

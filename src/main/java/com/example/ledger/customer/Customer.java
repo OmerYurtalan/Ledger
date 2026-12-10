@@ -58,9 +58,11 @@ public class Customer {
         this.fullName = fullName;
         this.email = email;
     }
+
     public void assignApiKeyHash(String apiKeyHash) {
         this.apiKeyHash = apiKeyHash;
     }
+
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }

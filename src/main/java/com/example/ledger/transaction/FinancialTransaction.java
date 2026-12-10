@@ -9,10 +9,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
-import java.util.Objects;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -94,6 +95,7 @@ public class FinancialTransaction {
         String trimmed = reason.length() > MAX_REASON_LENGTH ? reason.substring(0, MAX_REASON_LENGTH) : reason;
         return new FinancialTransaction(command, currency, TransactionStatus.FAILED, null, null, trimmed);
     }
+
     /** True when this stored transaction describes exactly the given command (used for idempotent replays). */
     public boolean matches(MovementCommand command) {
         return type == command.type()
@@ -101,6 +103,7 @@ public class FinancialTransaction {
                 && Objects.equals(targetAccountId, command.targetAccountId())
                 && amount.compareTo(command.amount()) == 0;
     }
+
     /** Balance of the given account right after this transaction, or null if it was not affected. */
     public BigDecimal balanceAfterFor(Long accountId) {
         if (accountId.equals(sourceAccountId)) {
@@ -111,6 +114,7 @@ public class FinancialTransaction {
         }
         return null;
     }
+
     public Long getId() { return id; }
     public UUID getReferenceNo() { return referenceNo; }
     public String getIdempotencyKey() { return idempotencyKey; }

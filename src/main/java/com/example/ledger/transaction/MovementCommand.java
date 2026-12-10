@@ -23,10 +23,12 @@ public record MovementCommand(
     public static MovementCommand transfer(Long sourceId, Long targetId, BigDecimal amount, String idempotencyKey) {
         return new MovementCommand(TransactionType.TRANSFER, sourceId, targetId, amount, idempotencyKey);
     }
+
     /** The account whose currency the movement is denominated in (the debited one, else the credited one). */
     public Long primaryAccountId() {
         return sourceAccountId != null ? sourceAccountId : targetAccountId;
     }
+
     /** Distinct involved account ids in ascending order: the global lock order. */
     public List<Long> accountIdsInLockOrder() {
         return Stream.of(sourceAccountId, targetAccountId)
