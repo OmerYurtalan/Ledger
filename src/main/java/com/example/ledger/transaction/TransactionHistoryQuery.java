@@ -21,6 +21,8 @@ public record TransactionHistoryQuery(
         Sort.Direction direction) {
 
     public static final int MAX_PAGE_SIZE = 100;
+    /** Offset pagination gets slower the deeper it goes; beyond this, narrow the date range instead. */
+    public static final int MAX_OFFSET = 10_000;
 
     public TransactionHistoryQuery {
         if (from != null && to != null && !from.isBefore(to)) {
@@ -33,6 +35,10 @@ public record TransactionHistoryQuery(
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidRequestException(ErrorCode.INVALID_PAGINATION,
                     "page must be >= 0 and size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        if ((long) page * size > MAX_OFFSET) {
+            throw new InvalidRequestException(ErrorCode.INVALID_PAGINATION,
+                    "page * size must not exceed " + MAX_OFFSET + "; use a narrower date range");
         }
     }
 }
