@@ -1,28 +1,26 @@
 package com.example.ledger.security;
 
-import com.example.ledger.common.ApiError;
+import com.example.ledger.common.ApiErrorWriter;
 import com.example.ledger.common.ErrorCode;
 import com.example.ledger.customer.CustomerRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.example.ledger.web.RequestLoggingFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -46,16 +44,16 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     private final byte[] adminKey;
     private final CustomerRepository customers;
-    private final ObjectMapper objectMapper;
+    private final ApiErrorWriter errorWriter;
 
     public ApiKeyAuthFilter(@Value("${app.security.api-key}") String adminKey,
-                            CustomerRepository customers, ObjectMapper objectMapper) {
+                            CustomerRepository customers, ApiErrorWriter errorWriter) {
         if (adminKey == null || adminKey.isBlank()) {
             throw new IllegalStateException("app.security.api-key must be configured");
         }
         this.adminKey = adminKey.getBytes(StandardCharsets.UTF_8);
         this.customers = customers;
-        this.objectMapper = objectMapper;
+        this.errorWriter = errorWriter;
     }
 
     @Override
@@ -69,17 +67,13 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         Optional<AuthPrincipal> principal = authenticate(request.getHeader(HEADER));
         if (principal.isPresent()) {
             request.setAttribute(PRINCIPAL_ATTRIBUTE, principal.get());
+            MDC.put(RequestLoggingFilter.PRINCIPAL_MDC_KEY, principal.get().describe());
             chain.doFilter(request, response);
             return;
         }
         log.warn("Rejected unauthenticated request: {} {}", request.getMethod(), request.getRequestURI());
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setHeader("WWW-Authenticate", "ApiKey");
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getOutputStream(), new ApiError(
-                Instant.now(), HttpStatus.UNAUTHORIZED.value(), ErrorCode.UNAUTHORIZED.name(),
-                "Missing or invalid API key", request.getRequestURI(), List.of()));
+        errorWriter.write(request, response, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Missing or invalid API key");
     }
 
     private Optional<AuthPrincipal> authenticate(String provided) {

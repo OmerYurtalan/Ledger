@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.time.Instant;
 import java.util.List;
 
 @RestControllerAdvice
@@ -100,8 +99,6 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> build(HttpStatusCode status, ErrorCode code, String message,
                                            HttpServletRequest request, List<ApiError.FieldViolation> violations) {
-        ApiError body = new ApiError(Instant.now(), status.value(), code.name(), message,
-                request.getRequestURI(), violations);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).body(ApiError.of(status, code, message, request.getRequestURI(), violations));
     }
 }

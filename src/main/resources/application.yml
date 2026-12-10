@@ -35,6 +35,10 @@ spring:
 app:
   security:
     api-key: ${API_KEY:dev-secret-key}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    capacity: ${RATE_LIMIT_CAPACITY:100}
+    refill-per-second: ${RATE_LIMIT_PER_SECOND:50}
   posting:
     retry:
       max-attempts: 3
@@ -44,3 +48,7 @@ management:
     web:
       exposure:
         include: health,info
+logging:
+  pattern:
+    # Every line of a request carries its id and caller: grep one id to see the whole story.
+    level: "%5p [%X{requestId:-}] [%X{principal:-}]"
