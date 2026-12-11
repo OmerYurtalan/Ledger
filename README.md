@@ -2,7 +2,7 @@
 
 Müşterilerin hesaplarında bakiye tuttuğu; para yükleme, çekme ve hesaplar arası transfer yapabildiği; tüm hareketlerin silinemez biçimde kaydedildiği, eşzamanlı kullanıma dayanıklı bir backend servisi.
 
-[![CI](https://github.com/OmerYurtalan/ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/OmerYurtalan/ledger/actions/workflows/ci.yml)
+[![CI](https://github.com/OmerYurtalan/yui-odev-omer-hn8c8f/actions/workflows/ci.yml/badge.svg)](https://github.com/OmerYurtalan/yui-odev-omer-hn8c8f/actions/workflows/ci.yml)
 
 **Teknoloji:** Java 21, Spring Boot 3.5, Spring Data JPA (Hibernate) + JDBC, PostgreSQL 16, Flyway, springdoc-openapi, JUnit 5, Mockito, Testcontainers, ArchUnit, JaCoCo, GitHub Actions.
 
