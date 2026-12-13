@@ -81,6 +81,7 @@ Hesap satırı başka bir işlem tarafından uzun süre kilitli kalırsa (varsay
   "targetAccountId": 2,
   "amount": 25.5,
   "currency": "TRY",
+  "initiatedBy": "customer:1",
   "createdAt": "2026-12-01T10:15:30.123Z"
 }
 ```

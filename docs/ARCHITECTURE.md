@@ -40,9 +40,10 @@ customers 1 ── n accounts 1 ── n transactions (source_account_id / targe
 - `transactions`: `reference_no UUID UNIQUE` (benzersiz işlem numarası), `idempotency_key UNIQUE`, `type` ve `status` için CHECK kısıtları, `amount > 0`.
 - Tür ile hesap tutarlılığı veritabanında da zorlanır (`chk_tx_accounts`): DEPOSIT yalnızca hedef, WITHDRAW yalnızca kaynak hesabı içerir; TRANSFER ikisini de içerir ve kaynak ile hedef farklıdır.
 - `source_balance_after` / `target_balance_after`: her işlemden sonraki bakiye saklanır. Hesap ekstresi ve denetim (bakiye = başarılı işlemlerin toplamı) buradan doğrulanır.
+- `initiated_by`: işlemi başlatan çağıran (`admin` ya da `customer:<id>`). Kimin ne yaptığı yalnızca log'da değil, silinemeyen işlem kaydında da durur; başarısız denemeler için de yazılır.
 - İşlem durumları: `PENDING`, `SUCCESS`, `FAILED`. Senkron akışta işlem doğrudan son duruma yazılır; `PENDING` ileride asenkron kanallar için ayrılmıştır ve trigger yalnızca `PENDING` satırın güncellenmesine izin verir.
 - `customers.api_key_hash VARCHAR(64) UNIQUE`: müşteri API anahtarının yalnızca SHA-256 özeti saklanır; `UNIQUE` kısıtı aynı zamanda anahtar aramasını indeksli yapar.
-- Şema Flyway ile yönetilir: `V1` tablolar, `V2` silinmezlik trigger'ları, `V3` müşteri API anahtarı özeti, `V4` sorgu planlarına göre yeniden şekillenen indeksler, `V5` işlem id'lerinin 50'lik bloklarla ayrılması (JDBC batch için). Uygulanmış bir migration dosyası değiştirilmez, değişiklik yeni bir sürüm dosyasıyla yapılır.
+- Şema Flyway ile yönetilir: `V1` tablolar, `V2` silinmezlik trigger'ları, `V3` müşteri API anahtarı özeti, `V4` sorgu planlarına göre yeniden şekillenen indeksler, `V5` işlem id'lerinin 50'lik bloklarla ayrılması (JDBC batch için), `V6` işlemi başlatanın kaydı (`initiated_by`). Uygulanmış bir migration dosyası değiştirilmez, değişiklik yeni bir sürüm dosyasıyla yapılır.
 
 ### Silinmezlik
 
@@ -121,6 +122,8 @@ Her `/api/**` isteği `X-API-Key` başlığıyla doğrulanır. Swagger UI, OpenA
 - **Yetkilendirme:** `AccessControl` sahiplik kurallarını tek yerde toplar ve controller'lar çağırır: yönetici her şeyi yapar; müşteri yalnızca kendi kaydına, kendi hesaplarına ve bu hesapları ilgilendiren işlemlere erişir. Transferde yetki yalnızca **kaynak** hesap için aranır, hedef başka müşteriye ait olabilir. Yetkisizlik `403 FORBIDDEN` döner.
 - **Hız sınırı:** `RateLimitFilter`, kimlik doğrulamadan sonra çalışır ve her anahtar için bir token bucket tutar (varsayılan: anlık 100 istek, sonra saniyede 50). Aşılırsa `429 RATE_LIMITED` + `Retry-After`. Sınır IP'ye değil anahtara bağlıdır; NAT arkasındaki farklı müşteriler birbirini etkilemez. Bellek sınırlıdır, çünkü yalnızca doğrulanmış çağıranlar (yönetici + mevcut müşteriler) kova alır. Bu tek instance'ı korur; çok instance'ta aynı kural gateway'e ya da Redis gibi paylaşımlı bir depoya taşınmalıdır.
 - **Neden Spring Security değil:** iki rol ve tek bir başlık için ayrı bir güvenlik çatısı gereksiz karmaşıklık getirirdi; kurallar tek sınıfta okunur ve test edilir. Rol ve kaynak sayısı artarsa Spring Security'ye geçmek doğru adımdır.
+
+- **Zayıf yönetici anahtarına karşı:** `prod` profilinde yönetici anahtarı yerel varsayılan (`dev-secret-key`) ya da 32 karakterden kısaysa uygulama açılışta durur (fail fast). Yerelde ve Docker Compose'da çalışmaya devam eder, ama log'a uyarı yazar.
 
 ## 6. Hata yönetimi
 

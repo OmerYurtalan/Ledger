@@ -53,7 +53,8 @@ public class TransactionController {
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
             @Valid @RequestBody DepositRequest request) {
         access.requireAccountOwner(request.accountId());
-        return respond(movements.execute(MovementCommand.deposit(request.accountId(), request.amount(), key)));
+        return respond(movements.execute(MovementCommand.deposit(request.accountId(), request.amount(), key)
+                .initiatedBy(caller())));
     }
 
     @PostMapping("/transactions/withdrawals")
@@ -62,7 +63,8 @@ public class TransactionController {
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
             @Valid @RequestBody WithdrawRequest request) {
         access.requireAccountOwner(request.accountId());
-        return respond(movements.execute(MovementCommand.withdraw(request.accountId(), request.amount(), key)));
+        return respond(movements.execute(MovementCommand.withdraw(request.accountId(), request.amount(), key)
+                .initiatedBy(caller())));
     }
 
     @PostMapping("/transactions/transfers")
@@ -73,7 +75,8 @@ public class TransactionController {
         // Only the source account must be yours; you may send money to anyone's account.
         access.requireAccountOwner(request.sourceAccountId());
         return respond(movements.execute(MovementCommand.transfer(
-                request.sourceAccountId(), request.targetAccountId(), request.amount(), key)));
+                request.sourceAccountId(), request.targetAccountId(), request.amount(), key)
+                .initiatedBy(caller())));
     }
 
     @PostMapping("/transactions/transfers/batch")
@@ -85,7 +88,8 @@ public class TransactionController {
             @Parameter(description = IDEMPOTENCY_DOC) @RequestHeader(value = IDEMPOTENCY_HEADER, required = false) String key,
             @Valid @RequestBody BatchTransferRequest request) {
         List<MovementCommand> commands = request.transfers().stream()
-                .map(t -> MovementCommand.transfer(t.sourceAccountId(), t.targetAccountId(), t.amount(), null))
+                .map(t -> MovementCommand.transfer(t.sourceAccountId(), t.targetAccountId(), t.amount(), null)
+                        .initiatedBy(caller()))
                 .toList();
         access.requireOwnerOfAll(commands.stream().map(MovementCommand::sourceAccountId).toList());
         BatchTransferResult result = batches.execute(commands, request.atomic(), key);
@@ -128,5 +132,9 @@ public class TransactionController {
             return ResponseEntity.ok().header("Idempotent-Replayed", "true").body(body);
         }
         return ResponseEntity.created(URI.create("/api/v1/transactions/" + body.referenceNo())).body(body);
+    }
+
+    private String caller() {
+        return access.current().describe();
     }
 }

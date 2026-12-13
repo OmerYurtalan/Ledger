@@ -66,6 +66,10 @@ public class FinancialTransaction {
     @Column(name = "failure_reason", updatable = false, length = 255)
     private String failureReason;
 
+    /** Who started the movement ("admin" or "customer:<id>"); part of the audit trail. */
+    @Column(name = "initiated_by", updatable = false, length = 32)
+    private String initiatedBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -85,6 +89,7 @@ public class FinancialTransaction {
         this.sourceBalanceAfter = sourceBalanceAfter;
         this.targetBalanceAfter = targetBalanceAfter;
         this.failureReason = failureReason;
+        this.initiatedBy = command.initiatedBy();
         this.createdAt = Instant.now();
     }
 
@@ -130,5 +135,6 @@ public class FinancialTransaction {
     public BigDecimal getSourceBalanceAfter() { return sourceBalanceAfter; }
     public BigDecimal getTargetBalanceAfter() { return targetBalanceAfter; }
     public String getFailureReason() { return failureReason; }
+    public String getInitiatedBy() { return initiatedBy; }
     public Instant getCreatedAt() { return createdAt; }
 }

@@ -13,25 +13,31 @@ public record MovementCommand(
         Long sourceAccountId,
         Long targetAccountId,
         BigDecimal amount,
-        String idempotencyKey) {
+        String idempotencyKey,
+        String initiatedBy) {
 
     public static final int MAX_IDEMPOTENCY_KEY_LENGTH = 64;
 
     public static MovementCommand deposit(Long accountId, BigDecimal amount, String idempotencyKey) {
-        return new MovementCommand(TransactionType.DEPOSIT, null, accountId, amount, idempotencyKey);
+        return new MovementCommand(TransactionType.DEPOSIT, null, accountId, amount, idempotencyKey, null);
     }
 
     public static MovementCommand withdraw(Long accountId, BigDecimal amount, String idempotencyKey) {
-        return new MovementCommand(TransactionType.WITHDRAW, accountId, null, amount, idempotencyKey);
+        return new MovementCommand(TransactionType.WITHDRAW, accountId, null, amount, idempotencyKey, null);
     }
 
     public static MovementCommand transfer(Long sourceId, Long targetId, BigDecimal amount, String idempotencyKey) {
-        return new MovementCommand(TransactionType.TRANSFER, sourceId, targetId, amount, idempotencyKey);
+        return new MovementCommand(TransactionType.TRANSFER, sourceId, targetId, amount, idempotencyKey, null);
     }
 
     /** Same movement, different key (used to derive one key per item of a batch). */
     public MovementCommand withIdempotencyKey(String key) {
-        return new MovementCommand(type, sourceAccountId, targetAccountId, amount, key);
+        return new MovementCommand(type, sourceAccountId, targetAccountId, amount, key, initiatedBy);
+    }
+
+    /** Same movement, recorded as started by the given caller (e.g. "admin" or "customer:42"). */
+    public MovementCommand initiatedBy(String caller) {
+        return new MovementCommand(type, sourceAccountId, targetAccountId, amount, idempotencyKey, caller);
     }
 
     /** Rules that need no database: checked before any lock is taken. */

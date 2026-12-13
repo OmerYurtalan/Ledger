@@ -14,9 +14,9 @@ Müşterilerin hesaplarında bakiye tuttuğu; para yükleme, çekme ve hesaplar 
 | Veri tutarlılığı | `NUMERIC(19,4)` / `BigDecimal`, `CHECK (balance >= 0)`, silinemez işlem tablosu (trigger), idempotency (`UNIQUE` ile yarış güvenli) |
 | SQL | `EXPLAIN ANALYZE` ile ölçülen indeksler (covering / partial), hesap geçmişi için `UNION ALL` sorgusu: 1M satırda 417 ms → 0,2 ms |
 | Toplu işlem | 100 kalemlik toplu transfer: atomik (tek transaction, JDBC batch) ya da kalem bazlı |
-| Güvenlik | Yönetici / müşteri API anahtarları (yalnızca SHA-256 özeti saklanır), sahiplik kontrolleri, anahtar başına hız sınırı, güvenlik başlıkları |
+| Güvenlik | Yönetici / müşteri API anahtarları (yalnızca SHA-256 özeti saklanır), sahiplik kontrolleri, anahtar başına hız sınırı, güvenlik başlıkları, üretimde zayıf yönetici anahtarıyla açılmama, her işlemde işlemi başlatanın kaydı |
 | İzlenebilirlik | Her istekte `X-Request-Id`; her log satırında istek kimliği ve çağıran; hata gövdesinde `requestId` |
-| Test | 60 birim + 39 entegrasyon testi (gerçek PostgreSQL), ArchUnit katman kuralları, JaCoCo eşiği (satır ≥ %85, dal ≥ %70), yük testi |
+| Test | 65 birim + 39 entegrasyon testi (gerçek PostgreSQL), ArchUnit katman kuralları, JaCoCo eşiği (satır ≥ %85, dal ≥ %70), yük testi |
 | Arayüz | Rol bazlı web paneli: genel bakış ve grafikler, hesaplar, para hareketleri, toplu transfer, filtreli geçmiş + CSV, raporlar |
 
 ## Hızlı başlangıç (Docker Compose)
@@ -67,7 +67,7 @@ app:
 
 **Docker Compose** yönetici anahtarı olarak varsayılan `dev-secret-key`'i kullanır. Değiştirmek için: `API_KEY=guclu-bir-anahtar docker compose up --build`.
 
-Üretimde varsayılan anahtar kullanılmamalı; güçlü ve gizli bir anahtar tanımlanmalıdır. Gerçek anahtarları GitHub gibi ortamlarda paylaşmayın.
+Üretimde varsayılan anahtar kullanılmamalı; güçlü ve gizli bir anahtar tanımlanmalıdır. Bu kod tarafından da zorlanır: uygulama `prod` profiliyle (`SPRING_PROFILES_ACTIVE=prod`) çalışırken anahtar varsayılan değerse ya da 32 karakterden kısaysa **hiç açılmaz**. Diğer ortamlarda varsayılan anahtar yalnızca log'da uyarı üretir. Gerçek anahtarları GitHub gibi ortamlarda paylaşmayın.
 
 ### Müşteri anahtarı nasıl alınır
 
@@ -200,6 +200,7 @@ Ayrıntılar: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (mimari ve teknik ter
 - `Idempotency-Key` başlığı gönderilirse aynı istek tekrarlandığında para ikinci kez hareket etmez; yarış durumunu `UNIQUE` kısıtı çözer.
 - `transactions` tablosu yalnızca eklenir: veritabanı trigger'ları silmeyi, tabloyu boşaltmayı ve kesinleşmiş satırların güncellenmesini engeller. Reddedilen denemeler `FAILED` durumuyla saklanır.
 - Her istek `X-API-Key` ile doğrulanır; müşteri anahtarları yalnızca kendi verisine erişir, yönetici her şeye erişir. Müşteri anahtarlarının yalnızca SHA-256 özeti saklanır.
+- Her işlem satırı, işlemi kimin başlattığını (`initiated_by`: `admin` ya da `customer:<id>`) silinemez biçimde saklar.
 - Raporlar `GROUP BY` ile veritabanında, kapsayan indekslerle hesaplanır; işlem geçmişi filtreleme, sıralama ve sayfalama destekler ve tablo büyüklüğünden bağımsız hızdadır.
 - Toplu transfer atomik modda tek transaction'da çalışır ve satırları JDBC batch ile yazar.
 - Her isteğin bir kimliği vardır; loglar ve hata yanıtları bu kimlikle eşleştirilir.

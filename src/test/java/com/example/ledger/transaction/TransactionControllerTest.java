@@ -6,7 +6,9 @@ import com.example.ledger.common.ErrorCode;
 import com.example.ledger.common.ForbiddenException;
 import com.example.ledger.customer.CustomerRepository;
 import com.example.ledger.security.AccessControl;
+import com.example.ledger.security.AuthPrincipal;
 import com.example.ledger.security.RateLimiter;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -38,7 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(ApiErrorWriter.class)
 class TransactionControllerTest {
 
-    private static final MovementCommand DEPOSIT = MovementCommand.deposit(1L, new BigDecimal("10.00"), "k-1");
+    private static final MovementCommand DEPOSIT =
+            MovementCommand.deposit(1L, new BigDecimal("10.00"), "k-1").initiatedBy("customer:7");
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,6 +59,11 @@ class TransactionControllerTest {
     @MockitoBean
     private RateLimiter rateLimiter;
 
+    @BeforeEach
+    void callerIsACustomer() {
+        when(access.current()).thenReturn(AuthPrincipal.asCustomer(7L));
+    }
+
     @Test
     void newDepositIs201WithLocation() throws Exception {
         FinancialTransaction tx = FinancialTransaction.success(DEPOSIT, "TRY", null, new BigDecimal("10.00"));
@@ -64,7 +72,8 @@ class TransactionControllerTest {
         mockMvc.perform(deposit("{\"accountId\":1,\"amount\":10.00}").header("Idempotency-Key", "k-1"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/v1/transactions/" + tx.getReferenceNo()))
-                .andExpect(jsonPath("$.status").value("SUCCESS"));
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.initiatedBy").value("customer:7"));
     }
 
     @Test

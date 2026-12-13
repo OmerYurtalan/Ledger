@@ -18,11 +18,12 @@ public record TransactionResponse(
         String direction,
         BigDecimal balanceAfter,
         String failureReason,
+        String initiatedBy,
         Instant createdAt) {
 
     public static TransactionResponse from(FinancialTransaction tx) {
         return new TransactionResponse(tx.getReferenceNo(), tx.getType(), tx.getStatus(),
                 tx.getSourceAccountId(), tx.getTargetAccountId(), tx.getAmount(), tx.getCurrency(),
-                null, null, tx.getFailureReason(), tx.getCreatedAt());
+                null, null, tx.getFailureReason(), tx.getInitiatedBy(), tx.getCreatedAt());
     }
 }

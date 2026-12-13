@@ -154,6 +154,8 @@ class AccessControlIT extends IntegrationTestBase {
                         + ",\"amount\":50}", alice.apiKey());
 
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(201);
+        assertThat(response.getContentAsString())
+                .contains("\"initiatedBy\":\"customer:" + alice.customerId() + "\"");
         assertThat(balance(alice.accountId())).isEqualByComparingTo("150.00");
         assertThat(balance(bob.accountId())).isEqualByComparingTo("150.00");
     }

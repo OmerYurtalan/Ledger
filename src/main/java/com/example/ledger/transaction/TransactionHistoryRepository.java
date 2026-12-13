@@ -32,7 +32,7 @@ public class TransactionHistoryRepository {
 
     private static final String COLUMNS = """
             reference_no, type, status, source_account_id, target_account_id, amount, currency,
-            source_balance_after, target_balance_after, failure_reason, created_at, id""";
+            source_balance_after, target_balance_after, failure_reason, initiated_by, created_at, id""";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -119,6 +119,7 @@ public class TransactionHistoryRepository {
                     incoming ? "IN" : "OUT",
                     balanceAfter,
                     rs.getString("failure_reason"),
+                    rs.getString("initiated_by"),
                     rs.getObject("created_at", OffsetDateTime.class).toInstant());
         };
     }
